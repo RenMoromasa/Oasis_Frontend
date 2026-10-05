@@ -4,17 +4,78 @@ Frontend prototype for the OACTI BSIT capstone. It runs entirely in the browser 
 
 **Stack:** React 19.2 · TypeScript 5.9 · Tailwind CSS 4 · Vite 7 · lucide-react
 
-## Run
+## Getting started
+
+### 1. Requirements
+
+- **Node.js 20.19 or newer** (check with `node -v`). Download the LTS version from https://nodejs.org if needed.
+- **Git** (check with `git --version`).
+- A modern browser (Chrome, Edge, Firefox, or Safari).
+
+### 2. Get the code
 
 ```bash
-npm install
-npm run dev        # http://localhost:5173
-npm run build      # type-check + production build to dist/
+git clone https://github.com/RenMoromasa/Oasis_Frontend.git
+cd Oasis_Frontend
 ```
 
-**Demo student login:** `jm.reyes@oasis.edu.ph` / `oasis2026` (only `@oasis.edu.ph` accounts are accepted; the login page has a "Prototype: fill demo account" button).
+> Tip: keep the project **outside** OneDrive/Dropbox/Google Drive folders. Cloud sync can corrupt the hidden `.git` folder.
 
-**Staff panels:** the login page has one-click **Administrator**, **Registrar**, and **Accounting** buttons; inside a panel, *Switch Role* jumps between them.
+### 3. Install dependencies
+
+```bash
+npm ci
+```
+
+`npm ci` installs the exact versions from `package-lock.json`. Use `npm install` only when adding or updating packages.
+
+### 4. Run the app
+
+```bash
+npm run dev
+```
+
+Open **http://localhost:5173**. The page reloads automatically when you save a file. Stop the server with **Ctrl + C**.
+
+### 5. Other commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the development server (http://localhost:5173) |
+| `npm run build` | Type-check, then build the production site into `dist/` |
+| `npm run preview` | Serve the built `dist/` folder locally to test the production build |
+| `npm run typecheck` | Type-check only |
+
+`dist/` is a static site: upload it to any static host (Netlify, Vercel, GitHub Pages, or a plain web server). No server rewrites are needed because routing uses `#/` URLs.
+
+### Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `npm ci` fails or shows engine warnings | Update Node.js to 20.19+ and run `npm ci` again. |
+| Port 5173 is already in use | Close the other dev server, or run `npm run dev -- --port 5174`. |
+| Blank page or stale UI after pulling changes | Stop the server, run `npm ci`, then `npm run dev`; hard-refresh the browser (Ctrl + Shift + R). |
+| Signed out after a refresh | Expected: this prototype keeps all data in memory and resets on reload. |
+
+## Demo accounts
+
+| Who | How to sign in |
+|---|---|
+| Student | Go to `#/login`, click **"Prototype: fill demo account"** (`jm.reyes@oasis.edu.ph` / `oasis2026`), then **Sign In**. Only `@oasis.edu.ph` accounts are accepted. |
+| Administrator / Registrar / Accounting | On `#/login`, click **Administrator**, **Registrar**, or **Accounting** under *Staff panels*. Inside a panel, **Switch Role** (bottom of the sidebar) jumps between roles. |
+
+## Demo walkthrough
+
+A 5-minute path that shows how the modules connect:
+
+1. **Apply as a new student.** Open `#/apply` → pick a program → *Course Selection* → **Proceed to Apply**. Fill the 7 steps with any test data (upload any small image for each document and the receipt) and submit. Note the `APP-2026-…` reference number.
+2. **Track the application.** Click **Track My Application**; the status shows *Pending*.
+3. **Approve it as the Registrar.** Go to `#/login` → **Registrar** → *Applicants*. Open the new applicant, tick *Docs Verified* and *Payment Verified*, then **Approve**. A student record is created (see *Student Records*).
+4. **Check the tracker again.** `#/apply/track` with the same reference now shows *Approved* and the new student number.
+5. **Confirm a payment as Accounting.** **Switch Role → Accounting** → *Payment Processing* → confirm a *Pending* payment (✓). An official receipt is issued and the student’s balance drops in *Fee Assessment*; print it from *Official Receipts*.
+6. **Change a fee as the Administrator.** **Switch Role → Administrator** → *Fee Configuration* → edit a fee. Every assessment, and the fee statement applicants see, updates immediately.
+7. **Use the student portal.** Sign in as the student; try *Requirements* (upload a document), *Announcements* (marks as read), and *Profile → Edit*.
+8. **Reserve a licensure exam.** `#/licensure/register` → choose an exam → enter details → pay (any reference + image) → print the exam slip; track it at `#/licensure/status`.
 
 The Student Portal follows the **OASIS-Wireframes** Figma file: design tokens live in `src/index.css` (`primary`, `accent`, `muted-foreground`, `link`, `surface`, Fraunces `font-display`), shared portal pieces in `src/components/portal/PortalUI.tsx`, and the portal dataset in `src/data/portalData.ts`.
 
@@ -51,7 +112,7 @@ DevTools → Network → **Offline** makes every request fail, which shows the e
 src/
 ├─ types/oasis.ts              Domain interfaces (Student, Course, Announcement, Document, Payment, LicensureRegistration…)
 ├─ data/mockData.ts            Mock data: curriculum, schedule, grades, fees, CAAP slots, FAQ, chatbot intents
-├─ context/OASISContext.tsx    Auth, licensure reservations, applications, notifications, toasts (optimistic writes)
+├─ context/OASISContext.tsx    Student & staff sessions, licensure reservations, notifications, toasts (optimistic writes)
 ├─ lib/                        router.tsx (hash router + link prefetch), query.ts (cache), queries.ts, api.ts (mock API),
 │                              format.ts (currency, dates, grade computation)
 ├─ hooks/                      useData.ts (page data hooks), usePortalMutations.ts (optimistic mutations)
@@ -93,18 +154,19 @@ The modules share one mock database (`src/lib/api.ts`), so actions carry across:
 
 ## Routes (hash-based)
 
+Staff panels (require a staff sign-in): `#/admin/…` · `#/registrar/…` · `#/accounting/…` (see each panel’s sidebar).
+
 | Public | Portal (requires login) |
 |---|---|
-| `#/` · `#/programs[/AMT\|/AVT]` · `#/admissions` · `#/admissions/apply` | `#/portal` · `#/portal/profile` · `#/portal/announcements` · `#/portal/study-load` · `#/portal/schedule` |
+| `#/` · `#/programs[/AMT\|/AVT]` · `#/admissions` · `#/apply` · `#/apply/track` | `#/portal` · `#/portal/profile` · `#/portal/announcements` · `#/portal/study-load` · `#/portal/schedule` |
 | `#/announcements` · `#/events` · `#/faq` · `#/login` | `#/portal/grades` · `#/portal/assessments` · `#/portal/records` · `#/portal/prospectus` · `#/portal/calendar` |
 | `#/licensure` · `#/licensure/register` · `#/licensure/status` · `#/apply/*` | `#/portal/enrollment` · `#/portal/balance` · `#/portal/payments` · `#/portal/requirements` · `#/portal/licensure` |
 
 ## Prototype-only controls
 
-Buttons marked **"Demo"** / **"Verify (demo)"** stand in for registrar, accounting, and licensure staff actions, since there is no admin side yet:
-- Documents → View → *Simulate Registrar Verification*
-- Payments → *Verify (demo)* issues an OR number
-- Reservation Status → *Verify payment* → *Approve & release permit*
+- The **Staff panels** buttons on the login page skip real staff authentication.
+- On *Reservation Status*, **Verify payment** → **Approve & release permit** stand in for Licensure Unit actions.
+- File uploads stay in the browser; nothing is sent anywhere.
 
 The GCash/bank QR code and the permit barcode only look like the real thing; neither can be scanned.
 
