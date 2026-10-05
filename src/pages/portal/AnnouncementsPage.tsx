@@ -2,8 +2,9 @@ import { useState, type ComponentType } from 'react';
 import { AlertCircle, BookOpen, CalendarDays, Megaphone, Settings } from 'lucide-react';
 import { PortalPage } from '../../components/portal/PortalUI';
 import { EmptyState } from '../../components/ui/Card';
-import { useOASIS } from '../../context/OASISContext';
-import { portalAnnouncements, type PortalAnnouncementCategory } from '../../data/portalData';
+import type { PortalAnnouncementCategory } from '../../data/portalData';
+import { usePortalAnnouncements } from '../../hooks/useData';
+import { useMarkAnnouncementRead } from '../../hooks/usePortalMutations';
 import { cn } from '../../lib/format';
 
 type Filter = 'All' | PortalAnnouncementCategory;
@@ -18,7 +19,8 @@ const categoryStyle: Record<PortalAnnouncementCategory, { icon: ComponentType<{ 
 const FILTERS: Filter[] = ['All', 'Urgent', 'Academic', 'Event', 'Administrative'];
 
 export function PortalAnnouncementsPage() {
-  const { unreadAnnouncementIds, markAnnouncementRead } = useOASIS();
+  const { items: portalAnnouncements, unreadIds: unreadAnnouncementIds } = usePortalAnnouncements();
+  const markRead = useMarkAnnouncementRead();
   const [filter, setFilter] = useState<Filter>('All');
   const [expanded, setExpanded] = useState<string[]>([portalAnnouncements[0].id]);
 
@@ -26,7 +28,7 @@ export function PortalAnnouncementsPage() {
 
   const toggle = (id: string) => {
     setExpanded((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
-    markAnnouncementRead(id);
+    if (unreadAnnouncementIds.includes(id)) markRead.mutate(id);
   };
 
   return (

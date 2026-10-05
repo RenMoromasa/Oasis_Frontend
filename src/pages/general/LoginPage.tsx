@@ -5,9 +5,16 @@ import { useOASIS } from '../../context/OASISContext';
 import { demoCredentials, PORTAL_EMAIL_DOMAIN } from '../../data/mockData';
 import { cn } from '../../lib/format';
 import { Link, navigate } from '../../lib/router';
+import { Tooltip } from '../../components/ui/Tooltip';
+
+const STAFF_DEMOS = [
+  { role: 'admin', label: 'Administrator' },
+  { role: 'registrar', label: 'Registrar' },
+  { role: 'accounting', label: 'Accounting' },
+] as const;
 
 export function LoginPage() {
-  const { login, pushToast } = useOASIS();
+  const { login, pushToast, signInStaff } = useOASIS();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
@@ -113,9 +120,11 @@ export function LoginPage() {
                     placeholder="Enter your password"
                     className="h-[42px] w-full rounded-md border border-primary/15 pr-[41px] pl-[37px] text-sm text-primary placeholder:text-muted-foreground/40 focus:border-link focus:ring-3 focus:ring-link/15 focus:outline-none"
                   />
-                  <button type="button" onClick={() => setShow((s) => !s)} className="absolute top-[14px] right-3 text-muted-foreground hover:text-primary" aria-label={show ? 'Hide password' : 'Show password'}>
-                    {show ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                  </button>
+                  <Tooltip content={show ? 'Hide password' : 'Show password'} labelOnly>
+                    <button type="button" onClick={() => setShow((s) => !s)} className="absolute top-[14px] right-3 text-muted-foreground hover:text-primary" aria-label={show ? 'Hide password' : 'Show password'}>
+                      {show ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                    </button>
+                  </Tooltip>
                 </div>
               </div>
 
@@ -156,6 +165,19 @@ export function LoginPage() {
         >
           Prototype: fill demo account ({demoCredentials.email})
         </button>
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-[10px] text-white/30">
+          Staff panels:
+          {STAFF_DEMOS.map((s) => (
+            <button
+              key={s.role}
+              type="button"
+              onClick={() => { signInStaff(s.role); navigate(`/${s.role}`); }}
+              className="rounded-full border border-white/10 px-3 py-1 text-white/40 hover:border-white/25 hover:text-white/70"
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

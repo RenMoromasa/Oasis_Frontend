@@ -22,7 +22,7 @@ export function AboutPage() {
           <div className="space-y-4 pt-5">
             {aboutParagraphs.map((p) => <p key={p} className="text-base leading-[26px] text-muted-foreground">{p}</p>)}
           </div>
-          <button onClick={() => navigate('/admissions/apply')} className="mt-8 flex items-center gap-2 rounded bg-accent px-5 py-3 text-sm leading-5 font-semibold text-primary hover:bg-gold-300">
+          <button onClick={() => navigate('/apply')} className="mt-8 flex items-center gap-2 rounded bg-accent px-5 py-3 text-sm leading-5 font-semibold text-primary hover:bg-gold-300">
             Apply for Admission <ChevronRight className="size-4" />
           </button>
         </div>

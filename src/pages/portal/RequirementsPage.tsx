@@ -4,8 +4,9 @@ import { Pill, PortalCard, PortalPage, WarningNote } from '../../components/port
 import { Button } from '../../components/ui/Button';
 import { FileDropzone } from '../../components/ui/FileDropzone';
 import { Modal } from '../../components/ui/Modal';
-import { useOASIS } from '../../context/OASISContext';
 import type { Requirement, RequirementStatus } from '../../data/portalData';
+import { useRequirements } from '../../hooks/useData';
+import { useSubmitRequirement } from '../../hooks/usePortalMutations';
 import { cn } from '../../lib/format';
 import type { UploadedFile } from '../../types/oasis';
 
@@ -18,10 +19,10 @@ const statusStyle: Record<RequirementStatus, { box: string; icon: typeof CheckCi
 const GROUPS: Requirement['group'][] = ['Admission Requirements', 'Enrollment Documents'];
 
 export function RequirementsPage() {
-  const { requirements, submitRequirement } = useOASIS();
+  const requirements = useRequirements();
+  const submitRequirement = useSubmitRequirement();
   const [uploadFor, setUploadFor] = useState<Requirement | null>(null);
   const [file, setFile] = useState<UploadedFile>();
-  const [saving, setSaving] = useState(false);
 
   const count = (s: RequirementStatus) => requirements.filter((r) => r.status === s).length;
   const verified = count('Verified');
@@ -40,14 +41,12 @@ export function RequirementsPage() {
     setUploadFor(r);
   };
 
+  // Optimistic: the row flips to "Submitted" and the dialog closes at once;
+  // if the upload fails the row reverts and a toast explains why.
   const submit = () => {
     if (!uploadFor || !file) return;
-    setSaving(true);
-    window.setTimeout(() => {
-      submitRequirement(uploadFor.id, file);
-      setSaving(false);
-      setUploadFor(null);
-    }, 700);
+    submitRequirement.mutate({ id: uploadFor.id, fileName: file.name });
+    setUploadFor(null);
   };
 
   return (
@@ -138,7 +137,7 @@ export function RequirementsPage() {
         footer={
           <>
             <Button variant="outline" onClick={() => setUploadFor(null)}>Cancel</Button>
-            <Button disabled={!file} loading={saving} onClick={submit}>Submit Document</Button>
+            <Button disabled={!file} onClick={submit}>Submit Document</Button>
           </>
         }
       >

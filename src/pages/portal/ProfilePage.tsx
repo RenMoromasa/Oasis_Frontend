@@ -1,129 +1,159 @@
-import { useState, type ReactNode } from 'react';
-import { Contact, GraduationCap, Pencil, Save, ShieldCheck, UserRound, Users, X } from 'lucide-react';
-import { Badge } from '../../components/ui/Badge';
+import { useState, type ComponentType, type ReactNode } from 'react';
+import { BookOpen, Heart, KeyRound, Pencil, Phone, Save, Shield, UserRound, Users, X } from 'lucide-react';
+import { PortalCard, PortalPage } from '../../components/portal/PortalUI';
 import { Button } from '../../components/ui/Button';
-import { Card, CardHeader, PageHeader } from '../../components/ui/Card';
-import { Field, Input } from '../../components/ui/FormField';
 import { useOASIS } from '../../context/OASISContext';
-import { formatDate } from '../../lib/format';
+import { portalStudent } from '../../data/portalData';
+import { cn, formatDate } from '../../lib/format';
 
-function Info({ label, value }: { label: string; value: ReactNode }) {
+const TABS = [
+  { id: 'personal', label: 'Personal Info', icon: UserRound },
+  { id: 'academic', label: 'Academic Info', icon: BookOpen },
+  { id: 'family', label: 'Family', icon: Users },
+  { id: 'account', label: 'Account', icon: Shield },
+] as const;
+type Tab = (typeof TABS)[number]['id'];
+
+function Section({ icon: Icon, title, children }: { icon: ComponentType<{ className?: string }>; title: string; children: ReactNode }) {
   return (
-    <div>
-      <dt className="text-xs font-semibold uppercase tracking-wider text-slate-400">{label}</dt>
-      <dd className="mt-1 text-sm font-medium text-slate-800">{value}</dd>
+    <PortalCard>
+      <h2 className="flex items-center gap-3 border-b border-primary/[0.06] px-5 py-4 text-sm font-semibold text-primary">
+        <span className="grid size-7 place-items-center rounded-md bg-chip text-muted-foreground"><Icon className="size-3.5" /></span>
+        {title}
+      </h2>
+      <dl className="divide-y divide-primary/[0.04] px-5 py-2">{children}</dl>
+    </PortalCard>
+  );
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-1 py-2.5 sm:grid-cols-[150px_1fr] sm:items-center">
+      <dt className="text-[10px] font-bold tracking-[0.9px] text-hint uppercase">{label}</dt>
+      <dd className="text-sm text-primary">{children}</dd>
     </div>
   );
 }
 
+const field = 'h-9 w-full rounded-md border border-primary/15 px-3 text-sm text-primary focus:border-link focus:ring-3 focus:ring-link/15 focus:outline-none';
+
 export function ProfilePage() {
-  const { student, updateStudent } = useOASIS();
+  const { student, updateStudent, pushToast } = useOASIS();
+  const [tab, setTab] = useState<Tab>('personal');
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(() => ({
-    email: student?.email ?? '',
     contactNumber: student?.contactNumber ?? '',
+    personalEmail: student?.personalEmail ?? '',
     address: student?.address ?? '',
     guardianName: student?.guardian.name ?? '',
+    guardianRelationship: student?.guardian.relationship ?? '',
     guardianContact: student?.guardian.contactNumber ?? '',
   }));
   if (!student) return null;
 
+  const valid = /^(\+63|0)\s?9[\d\s]{9,12}$/.test(draft.contactNumber.trim()) && (!draft.personalEmail || /^\S+@\S+\.\S+$/.test(draft.personalEmail)) && draft.address.trim() && draft.guardianName.trim();
   const save = () => {
+    if (!valid) return;
     updateStudent({
-      email: draft.email,
-      contactNumber: draft.contactNumber,
-      address: draft.address,
-      guardian: { ...student.guardian, name: draft.guardianName, contactNumber: draft.guardianContact },
+      contactNumber: draft.contactNumber.trim(),
+      personalEmail: draft.personalEmail.trim(),
+      address: draft.address.trim(),
+      guardian: { ...student.guardian, name: draft.guardianName.trim(), relationship: draft.guardianRelationship.trim(), contactNumber: draft.guardianContact.trim() },
     });
     setEditing(false);
   };
-
   const cancel = () => {
-    setDraft({ email: student.email, contactNumber: student.contactNumber, address: student.address, guardianName: student.guardian.name, guardianContact: student.guardian.contactNumber });
+    setDraft({ contactNumber: student.contactNumber, personalEmail: student.personalEmail ?? '', address: student.address, guardianName: student.guardian.name, guardianRelationship: student.guardian.relationship, guardianContact: student.guardian.contactNumber });
     setEditing(false);
   };
+  const edit = (k: keyof typeof draft, value: string, type = 'text') =>
+    editing ? <input type={type} value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} aria-label={k} className={field} /> : value || '—';
+
+  const emergency = (
+    <Section icon={Heart} title="Emergency Contact">
+      <Row label="Name">{edit('guardianName', student.guardian.name)}</Row>
+      <Row label="Relationship">{edit('guardianRelationship', student.guardian.relationship)}</Row>
+      <Row label="Mobile No.">{edit('guardianContact', student.guardian.contactNumber, 'tel')}</Row>
+      <Row label="Address">{student.address}</Row>
+    </Section>
+  );
 
   return (
-    <div>
-      <PageHeader
-        title="My Profile"
-        subtitle="Personal and academic records on file with the Office of the Registrar."
-        action={
-          editing ? (
-            <div className="flex gap-2">
-              <Button variant="outline" icon={<X className="size-4" />} onClick={cancel}>Cancel</Button>
-              <Button variant="success" icon={<Save className="size-4" />} onClick={save}>Save changes</Button>
-            </div>
-          ) : (
-            <Button variant="outline" icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>Edit contact info</Button>
-          )
-        }
-      />
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="overflow-hidden lg:row-span-2">
-          <div className="bg-runway h-24" />
-          <div className="-mt-12 px-6 pb-6 text-center">
-            <div className="mx-auto grid size-24 place-items-center rounded-3xl border-4 border-white bg-navy-800 text-3xl font-extrabold text-gold-300 shadow-lg">{student.avatarInitials}</div>
-            <h2 className="mt-3 text-lg font-bold text-navy-950">{student.firstName} {student.middleName} {student.lastName}</h2>
-            <p className="font-mono text-sm text-slate-500">{student.studentNumber}</p>
-            <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-              <Badge tone="gold">{student.section}</Badge>
-              <Badge tone="navy">{student.program}</Badge>
-              <Badge tone="success" icon={<ShieldCheck className="size-3" />}>{student.status}</Badge>
-            </div>
-            <dl className="mt-6 grid grid-cols-2 gap-4 text-left">
-              <Info label="Year level" value={`${student.yearLevel === 1 ? '1st' : '2nd'} Year`} />
-              <Info label="Admitted" value={formatDate(student.admissionDate)} />
-              <Info label="GWA" value={student.gwa.toFixed(2)} />
-              <Info label="Units" value={student.enrolledUnits} />
-            </dl>
+    <PortalPage width="narrow" title="Student Profile" subtitle="Personal and academic records on file with the Office of the Registrar">
+      <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-primary px-6 py-5">
+        <span className="grid size-16 shrink-0 place-items-center rounded-full bg-accent font-display text-2xl font-bold text-primary">{student.avatarInitials}</span>
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-xl leading-7 font-semibold text-white">{student.lastName}, {student.firstName} {student.middleName}</p>
+          <p className="font-mono text-xs text-white/50">{student.studentNumber}</p>
+          <div className="flex flex-wrap gap-1.5 pt-2">
+            {[student.programName, portalStudent.yearLevel, `Sec. ${student.section}`].map((b) => <span key={b} className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-medium text-white/80">{b}</span>)}
           </div>
-        </Card>
-
-        <Card className="lg:col-span-2">
-          <CardHeader icon={<UserRound className="size-4" />} title="Personal Information" />
-          <dl className="grid gap-5 p-5 sm:grid-cols-3">
-            <Info label="Last name" value={student.lastName} />
-            <Info label="First name" value={student.firstName} />
-            <Info label="Middle name" value={student.middleName} />
-            <Info label="Birth date" value={formatDate(student.birthDate, { month: 'long', day: 'numeric', year: 'numeric' })} />
-            <Info label="Sex" value={student.sex} />
-            <Info label="Civil status" value={student.civilStatus} />
-            <Info label="Nationality" value={student.nationality} />
-          </dl>
-        </Card>
-
-        <Card className="lg:col-span-2">
-          <CardHeader icon={<Contact className="size-4" />} title="Contact & Guardian" subtitle={editing ? 'You can update the fields below.' : undefined} />
-          {editing ? (
-            <div className="grid gap-4 p-5 sm:grid-cols-2">
-              <Field label="Email" htmlFor="pf-email"><Input id="pf-email" value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} /></Field>
-              <Field label="Mobile number" htmlFor="pf-mobile"><Input id="pf-mobile" value={draft.contactNumber} onChange={(e) => setDraft({ ...draft, contactNumber: e.target.value })} /></Field>
-              <Field label="Address" htmlFor="pf-addr" className="sm:col-span-2"><Input id="pf-addr" value={draft.address} onChange={(e) => setDraft({ ...draft, address: e.target.value })} /></Field>
-              <Field label="Guardian name" htmlFor="pf-gname"><Input id="pf-gname" value={draft.guardianName} onChange={(e) => setDraft({ ...draft, guardianName: e.target.value })} /></Field>
-              <Field label="Guardian contact" htmlFor="pf-gcon"><Input id="pf-gcon" value={draft.guardianContact} onChange={(e) => setDraft({ ...draft, guardianContact: e.target.value })} /></Field>
-            </div>
-          ) : (
-            <dl className="grid gap-5 p-5 sm:grid-cols-2">
-              <Info label="Student email" value={student.email} />
-              <Info label="Mobile" value={student.contactNumber} />
-              <Info label="Address" value={student.address} />
-              <Info label="Guardian" value={<span className="flex items-center gap-1.5"><Users className="size-4 text-slate-400" /> {student.guardian.name} ({student.guardian.relationship}) · {student.guardian.contactNumber}</span>} />
-            </dl>
-          )}
-        </Card>
-
-        <Card className="lg:col-span-3">
-          <CardHeader icon={<GraduationCap className="size-4" />} title="Academic Information" />
-          <dl className="grid gap-5 p-5 sm:grid-cols-4">
-            <Info label="Program" value={student.programName} />
-            <Info label="Section" value={student.section} />
-            <Info label="Academic year" value={student.academicYear} />
-            <Info label="Semester" value={student.semester} />
-          </dl>
-        </Card>
+        </div>
+        {editing ? (
+          <div className="flex gap-2">
+            <button type="button" onClick={cancel} className="flex items-center gap-1.5 rounded-md border border-white/20 px-3 py-2 text-xs font-semibold text-white/80 hover:bg-white/10"><X className="size-3" /> Cancel</button>
+            <button type="button" onClick={save} disabled={!valid} className="flex items-center gap-1.5 rounded-md bg-accent px-3 py-2 text-xs font-bold text-primary hover:bg-gold-300 disabled:opacity-50"><Save className="size-3" /> Save</button>
+          </div>
+        ) : (
+          <button type="button" onClick={() => { setEditing(true); setTab(tab === 'academic' || tab === 'account' ? 'personal' : tab); }} className="flex items-center gap-1.5 rounded-md border border-white/20 px-3 py-2 text-xs font-semibold text-white hover:bg-white/10"><Pencil className="size-3" /> Edit</button>
+        )}
       </div>
-    </div>
+
+      <div className="my-5 inline-flex flex-wrap gap-1 rounded-[10px] bg-primary/[0.05] p-1" role="tablist" aria-label="Profile sections">
+        {TABS.map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={cn('flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-semibold', tab === t.id ? 'bg-white text-primary shadow-sm' : 'text-hint hover:text-primary')}>
+            <t.icon className="size-3" /> {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="space-y-4">
+        {tab === 'personal' && (
+          <>
+            <Section icon={UserRound} title="Personal Information">
+              <Row label="Last Name">{student.lastName}</Row>
+              <Row label="First Name">{student.firstName}</Row>
+              <Row label="Middle Name">{student.middleName}</Row>
+              <Row label="Suffix">{student.suffix ?? 'N/A'}</Row>
+              <Row label="Gender">{student.sex}</Row>
+              <Row label="Birthdate">{formatDate(student.birthDate, { month: 'long', day: 'numeric', year: 'numeric' })}</Row>
+              <Row label="Birthplace">{student.birthPlace ?? '—'}</Row>
+              <Row label="Nationality">{student.nationality}</Row>
+              <Row label="Religion">{student.religion ?? '—'}</Row>
+              <Row label="Civil Status">{student.civilStatus}</Row>
+            </Section>
+            <Section icon={Phone} title="Contact Information">
+              <Row label="Mobile No.">{edit('contactNumber', student.contactNumber, 'tel')}</Row>
+              <Row label="Personal Email">{edit('personalEmail', student.personalEmail ?? '', 'email')}</Row>
+              <Row label="School Email">{student.email}</Row>
+              <Row label="Home Address">{edit('address', student.address)}</Row>
+            </Section>
+            {emergency}
+          </>
+        )}
+        {tab === 'academic' && (
+          <Section icon={BookOpen} title="Academic Information">
+            <Row label="Student No.">{student.studentNumber}</Row>
+            <Row label="Program">{student.programName}</Row>
+            <Row label="Year / Section">{portalStudent.yearLevel} · {student.section}</Row>
+            <Row label="Status">{student.status}</Row>
+            <Row label="Academic Year">{portalStudent.academicYear} · {student.semester}</Row>
+            <Row label="Admitted">{formatDate(student.admissionDate, { month: 'long', day: 'numeric', year: 'numeric' })}</Row>
+            <Row label="Adviser">{portalStudent.adviser}</Row>
+          </Section>
+        )}
+        {tab === 'family' && emergency}
+        {tab === 'account' && (
+          <Section icon={Shield} title="Account">
+            <Row label="Portal Login">{student.email}</Row>
+            <Row label="Password">
+              <Button size="sm" variant="outline" icon={<KeyRound className="size-3" />} onClick={() => pushToast({ tone: 'info', title: 'Password reset link sent', message: student.personalEmail ?? student.email })}>Send reset link</Button>
+            </Row>
+            <Row label="Data Privacy">Your records are processed under RA 10173 (Data Privacy Act of 2012).</Row>
+          </Section>
+        )}
+      </div>
+    </PortalPage>
   );
+
 }

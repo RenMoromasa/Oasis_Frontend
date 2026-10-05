@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Award, ChevronDown, Download, FileText, TrendingUp } from 'lucide-react';
 import { GradeBar, OutlineAction, PortalCard, PortalPage, ratingStyles } from '../../components/portal/PortalUI';
-import { academicRecords, portalStudent, prospectus, ratingFor, termGwa, type RecordTerm } from '../../data/portalData';
+import { portalStudent, ratingFor, termGwa, type RecordTerm } from '../../data/portalData';
+import { useAcademicHistory } from '../../hooks/useData';
 import { cn } from '../../lib/format';
 
 export function AcademicRecordsPage() {
+  const { records: academicRecords, prospectus } = useAcademicHistory();
   const [open, setOpen] = useState<string[]>([academicRecords[0].id]);
   const toggle = (id: string) => setOpen((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
 

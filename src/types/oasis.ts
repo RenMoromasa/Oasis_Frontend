@@ -21,6 +21,9 @@ export interface Student {
   middleName: string;
   lastName: string;
   suffix?: string;
+  birthPlace?: string;
+  religion?: string;
+  personalEmail?: string;
   program: ProgramCode;
   programName: string;
   yearLevel: 1 | 2;

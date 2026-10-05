@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { PortalCard, PortalPage } from '../../components/portal/PortalUI';
-import { portalStudent, portalSubjects, type Day, type PortalSubject } from '../../data/portalData';
+import { Tooltip } from '../../components/ui/Tooltip';
+import { portalStudent, type Day, type PortalSubject } from '../../data/portalData';
+import { useSubjects } from '../../hooks/useData';
 import { cn, formatTime, toMinutes } from '../../lib/format';
 
 const DAYS: { key: Day; label: string }[] = [
@@ -22,6 +24,7 @@ const tint = (hex: string) => `${hex}21`;
 const timeRange = (s: PortalSubject) => `${formatTime(s.start)}–${formatTime(s.end)}`;
 
 export function SchedulePage() {
+  const portalSubjects = useSubjects();
   const [focus, setFocus] = useState<string | null>(null);
   const toggleFocus = (code: string) => setFocus((f) => (f === code ? null : code));
   const dim = (code: string) => focus !== null && focus !== code;
@@ -82,10 +85,10 @@ export function SchedulePage() {
                     const top = (toMinutes(s.start) - START) * PX_PER_MIN;
                     const height = (toMinutes(s.end) - toMinutes(s.start)) * PX_PER_MIN - 4;
                     return (
+                      <Tooltip key={s.code} side="right" labelOnly content={<><b>{s.code}</b> · {s.title}<br />{s.room} · {timeRange(s)}</>}>
                       <button
-                        key={s.code}
                         onClick={() => toggleFocus(s.code)}
-                        title={`${s.code} · ${s.title} · ${s.room}`}
+                        aria-label={`${s.code} ${s.title}, ${timeRange(s)}, ${s.room}`}
                         className={cn(
                           'absolute inset-x-1 flex flex-col overflow-hidden rounded-md border-l-[3px] px-2.5 py-2 text-left transition-opacity',
                           dim(s.code) && 'opacity-30',
@@ -98,6 +101,7 @@ export function SchedulePage() {
                         {height >= 70 && <span className="truncate text-[9px] leading-[12.375px] text-primary/50">{s.shortRoom}</span>}
                         <span className="mt-auto truncate font-mono text-[8px] leading-[8px] text-primary/40">{timeRange(s)}</span>
                       </button>
+                      </Tooltip>
                     );
                   })}
               </div>

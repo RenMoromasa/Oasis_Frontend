@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { ChevronDown, ChevronRight, MessageCircle } from 'lucide-react';
 import { openChatbot } from '../../components/general/ChatbotWidget';
 import { Em, PageHero } from '../../components/general/PublicUI';
-import { faqs, institution } from '../../data/mockData';
+import { institution } from '../../data/mockData';
+import { useFaqs } from '../../hooks/useData';
 import { bareNumber } from '../../data/siteData';
 import { cn } from '../../lib/format';
 
 export function FAQPage() {
+  const faqs = useFaqs();
   const [open, setOpen] = useState<string[]>([]);
   const allOpen = open.length === faqs.length;
   const toggle = (id: string) => setOpen((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));

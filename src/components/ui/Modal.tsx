@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from '../../lib/format';
+import { Tooltip } from './Tooltip';
 
 interface ModalProps {
   open: boolean;
@@ -53,9 +54,11 @@ export function Modal({ open, onClose, title, description, icon, children, foote
             <h2 className="text-lg font-bold text-navy-950">{title}</h2>
             {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
           </div>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close dialog">
-            <X className="size-5" />
-          </button>
+          <Tooltip content="Close (Esc)" side="bottom">
+            <button onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close dialog">
+              <X className="size-5" />
+            </button>
+          </Tooltip>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-6 py-4">{footer}</div>}

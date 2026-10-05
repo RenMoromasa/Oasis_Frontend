@@ -1,82 +1,20 @@
-import { useEffect, type ReactNode } from 'react';
+import { Suspense, useEffect } from 'react';
 import { Compass } from 'lucide-react';
 import { PublicLayout } from './components/layouts/PublicLayout';
+import { ApplyLayout } from './components/layouts/ApplyLayout';
+import { StaffLayout } from './components/layouts/StaffLayout';
 import { StudentPortalLayout } from './components/layouts/StudentPortalLayout';
 import { Button } from './components/ui/Button';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { ToastViewport } from './components/ui/ToastViewport';
 import { OASISProvider, useOASIS } from './context/OASISContext';
-import { navigate, useLocation } from './lib/router';
-import { AboutPage, HistoryPage, VisionMissionPage } from './pages/general/AboutPages';
-import { AdmissionsPage } from './pages/general/AdmissionsPage';
-import { AnnouncementsPage } from './pages/general/AnnouncementsPage';
-import { ApplyPage } from './pages/general/ApplyPage';
-import { ContactPage } from './pages/general/ContactPage';
-import { SchoolCalendarPage } from './pages/general/SchoolCalendarPage';
-import { EventsPage } from './pages/general/EventsPage';
-import { FAQPage } from './pages/general/FAQPage';
-import { HomePage } from './pages/general/HomePage';
+import { navigate, setRoutePrefetcher, useLocation } from './lib/router';
 import { LoginPage } from './pages/general/LoginPage';
-import { ProgramsPage } from './pages/general/ProgramsPage';
-import { LicensureInfoPage } from './pages/licensure/LicensureInfoPage';
-import { RegistrationWizard } from './pages/licensure/RegistrationWizard';
-import { ReservationStatusPage } from './pages/licensure/ReservationStatusPage';
-import { AcademicRecordsPage } from './pages/portal/AcademicRecordsPage';
-import { PortalAnnouncementsPage } from './pages/portal/AnnouncementsPage';
-import { AssessmentsPage } from './pages/portal/AssessmentsPage';
-import { BalancePage } from './pages/portal/BalancePage';
-import { CalendarPage } from './pages/portal/CalendarPage';
-import { DashboardPage } from './pages/portal/DashboardPage';
-import { EnrollmentPage } from './pages/portal/EnrollmentPage';
-import { GradesPage } from './pages/portal/GradesPage';
-import { PaymentHistoryPage } from './pages/portal/PaymentHistoryPage';
-import { ProfilePage } from './pages/portal/ProfilePage';
-import { ProspectusPage } from './pages/portal/ProspectusPage';
-import { RequirementsPage } from './pages/portal/RequirementsPage';
-import { SchedulePage } from './pages/portal/SchedulePage';
-import { StudyLoadPage } from './pages/portal/StudyLoadPage';
+import { applyRoutes, portalRoutes, preloadChunksWhenIdle, publicRoutes, staffRoutes, warmRoute, type RouteDef } from './routes';
+import type { StaffRole } from './context/OASISContext';
 
-/** Padding wrapper for portal pages that predate the Figma PortalPage frame. */
-const Padded = ({ children }: { children: ReactNode }) => <div className="mx-auto max-w-[1280px] px-4 py-7 sm:px-6">{children}</div>;
-
-const publicRoutes: Record<string, () => ReactNode> = {
-  '/': () => <HomePage />,
-  '/about': () => <AboutPage />,
-  '/about/history': () => <HistoryPage />,
-  '/about/vision-mission': () => <VisionMissionPage />,
-  '/about/calendar': () => <SchoolCalendarPage />,
-  '/contact': () => <ContactPage />,
-  '/programs': () => <ProgramsPage />,
-  '/programs/AMT': () => <ProgramsPage key="AMT" />,
-  '/programs/AVT': () => <ProgramsPage key="AVT" />,
-  '/admissions': () => <AdmissionsPage />,
-  '/admissions/apply': () => <ApplyPage />,
-  '/announcements': () => <AnnouncementsPage />,
-  '/events': () => <EventsPage />,
-  '/faq': () => <FAQPage />,
-  '/licensure': () => <LicensureInfoPage />,
-  '/licensure/register': () => <RegistrationWizard />,
-  '/licensure/status': () => <ReservationStatusPage />,
-};
-
-const portalRoutes: Record<string, () => ReactNode> = {
-  '/portal': () => <DashboardPage />,
-  '/portal/profile': () => <Padded><ProfilePage /></Padded>,
-  '/portal/announcements': () => <PortalAnnouncementsPage />,
-  '/portal/study-load': () => <StudyLoadPage />,
-  '/portal/schedule': () => <SchedulePage />,
-  '/portal/grades': () => <GradesPage />,
-  '/portal/assessments': () => <AssessmentsPage />,
-  '/portal/records': () => <AcademicRecordsPage />,
-  '/portal/prospectus': () => <ProspectusPage />,
-  '/portal/calendar': () => <CalendarPage />,
-  '/portal/enrollment': () => <EnrollmentPage />,
-  '/portal/balance': () => <BalancePage />,
-  '/portal/payments': () => <PaymentHistoryPage />,
-  '/portal/requirements': () => <RequirementsPage />,
-  '/portal/licensure': () => <Padded><ReservationStatusPage inPortal /></Padded>,
-  // Legacy path kept working after the Figma redesign renamed it
-  '/portal/documents': () => <Redirect to="/portal/requirements" />,
-};
+// Hovering or focusing any <Link> warms that route's code and data.
+setRoutePrefetcher(warmRoute);
 
 function Redirect({ to }: { to: string }) {
   useEffect(() => navigate(to), [to]);
@@ -94,20 +32,74 @@ function NotFound() {
   );
 }
 
+/**
+ * Renders a route inside its own error boundary and Suspense boundary.
+ * The skeleton shows while the page's code or first data request is in flight;
+ * cached data renders synchronously, so revisits skip the skeleton entirely.
+ */
+function Outlet({ path, route }: { path: string; route: RouteDef | undefined }) {
+  if (!route) return <NotFound />;
+  return (
+    <ErrorBoundary resetKey={path}>
+      <Suspense key={path} fallback={<route.skeleton />}>
+        {route.render()}
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+
 function Router() {
   const { path } = useLocation();
-  const { isAuthenticated } = useOASIS();
+  const { isAuthenticated, staffRole } = useOASIS();
+
+  // Render-as-you-fetch: kick off every query of the route in parallel before any component suspends.
+  warmRoute(path);
+
+  useEffect(() => preloadChunksWhenIdle(publicRoutes), []);
+  useEffect(() => {
+    if (isAuthenticated) preloadChunksWhenIdle(portalRoutes);
+  }, [isAuthenticated]);
+  useEffect(() => {
+    if (staffRole) preloadChunksWhenIdle(staffRoutes);
+  }, [staffRole]);
 
   if (path === '/login') return isAuthenticated ? <Redirect to="/portal" /> : <LoginPage />;
 
-  if (path.startsWith('/portal')) {
-    if (!isAuthenticated) return <Redirect to="/login" />;
-    const page = portalRoutes[path];
-    return <StudentPortalLayout>{page ? page() : <NotFound />}</StudentPortalLayout>;
+  if (path === '/admissions/apply') return <Redirect to="/apply" />; // old single-page form → new applicant flow
+  if (path === '/apply' || path.startsWith('/apply/')) {
+    return (
+      <ApplyLayout>
+        <Outlet path={path} route={applyRoutes[path] ?? (path.startsWith('/apply/program/') ? applyRoutes['/apply/program/AMT'] : undefined)} />
+      </ApplyLayout>
+    );
   }
 
-  const page = publicRoutes[path];
-  return <PublicLayout>{page ? page() : <NotFound />}</PublicLayout>;
+  if (path === '/portal/documents') return <Redirect to="/portal/requirements" />; // legacy path from before the Figma redesign
+
+  const staffPrefix = path.split('/')[1];
+  if (staffPrefix === 'admin' || staffPrefix === 'registrar' || staffPrefix === 'accounting') {
+    if (!staffRole) return <Redirect to="/login" />;
+    return (
+      <StaffLayout role={staffPrefix as StaffRole}>
+        <Outlet path={path} route={staffRoutes[path]} />
+      </StaffLayout>
+    );
+  }
+
+  if (path.startsWith('/portal')) {
+    if (!isAuthenticated) return <Redirect to="/login" />;
+    return (
+      <StudentPortalLayout>
+        <Outlet path={path} route={portalRoutes[path]} />
+      </StudentPortalLayout>
+    );
+  }
+
+  return (
+    <PublicLayout>
+      <Outlet path={path} route={publicRoutes[path]} />
+    </PublicLayout>
+  );
 }
 
 export default function App() {

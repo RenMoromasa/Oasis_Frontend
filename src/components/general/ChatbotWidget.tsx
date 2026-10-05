@@ -3,6 +3,7 @@ import { Bot, MessageCircle, RotateCcw, Send, Sparkles, X } from 'lucide-react';
 import { chatbotFallback, chatbotGreeting, chatbotIntents, chatbotSuggestions } from '../../data/mockData';
 import { cn, uid } from '../../lib/format';
 import type { ChatMessage } from '../../types/oasis';
+import { Tooltip } from '../ui/Tooltip';
 
 const timeNow = () => new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 
@@ -103,12 +104,16 @@ export function ChatbotWidget() {
                 <span className="size-1.5 rounded-full bg-emerald-400" /> Online · replies instantly
               </p>
             </div>
-            <button onClick={() => setMessages(chatbotGreeting)} className="rounded-lg p-1.5 text-navy-200 hover:bg-white/10 hover:text-white" aria-label="Reset conversation">
-              <RotateCcw className="size-4" />
-            </button>
-            <button onClick={() => setOpen(false)} className="rounded-lg p-1.5 text-navy-200 hover:bg-white/10 hover:text-white" aria-label="Close helpdesk">
-              <X className="size-5" />
-            </button>
+            <Tooltip content="Reset conversation" side="bottom" labelOnly>
+              <button onClick={() => setMessages(chatbotGreeting)} className="rounded-lg p-1.5 text-navy-200 hover:bg-white/10 hover:text-white" aria-label="Reset conversation">
+                <RotateCcw className="size-4" />
+              </button>
+            </Tooltip>
+            <Tooltip content="Close helpdesk" side="bottom" labelOnly>
+              <button onClick={() => setOpen(false)} className="rounded-lg p-1.5 text-navy-200 hover:bg-white/10 hover:text-white" aria-label="Close helpdesk">
+                <X className="size-5" />
+              </button>
+            </Tooltip>
           </div>
         </div>
 
@@ -167,9 +172,11 @@ export function ChatbotWidget() {
               className="h-11 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm focus:border-navy-400 focus:bg-white focus:outline-none"
               aria-label="Message"
             />
-            <button type="submit" disabled={!draft.trim() || typing} className="grid size-11 place-items-center rounded-xl bg-gold-400 text-navy-950 hover:bg-gold-300 disabled:opacity-40" aria-label="Send">
-              <Send className="size-4" />
-            </button>
+            <Tooltip content="Send message" labelOnly>
+              <button type="submit" disabled={!draft.trim() || typing} className="grid size-11 place-items-center rounded-xl bg-gold-400 text-navy-950 hover:bg-gold-300 disabled:opacity-40" aria-label="Send">
+                <Send className="size-4" />
+              </button>
+            </Tooltip>
           </form>
           <p className="mt-2 text-center text-[10px] text-slate-400">AERO is an automated assistant. Verify official matters with the Registrar.</p>
         </div>

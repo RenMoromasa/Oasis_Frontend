@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { PortalCard, PortalPage, SectionLabel } from '../../components/portal/PortalUI';
-import { PORTAL_TODAY, portalEvents, portalStudent, type PortalEventType } from '../../data/portalData';
+import { IconButton } from '../../components/ui/IconButton';
+import { PORTAL_TODAY, portalStudent, type PortalEventType } from '../../data/portalData';
+import { usePortalEvents } from '../../hooks/useData';
 import { cn } from '../../lib/format';
 
 const typeStyle: Record<PortalEventType, { dot: string; box: string }> = {
@@ -19,6 +21,7 @@ const longDate = (s: string) => parse(s).toLocaleDateString('en-US', { month: 'l
 const shortDate = (s: string) => parse(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
 export function CalendarPage() {
+  const portalEvents = usePortalEvents();
   const today = parse(PORTAL_TODAY);
   const [cursor, setCursor] = useState({ y: today.getFullYear(), m: today.getMonth() });
   const [selected, setSelected] = useState(PORTAL_TODAY);
@@ -46,13 +49,9 @@ export function CalendarPage() {
       <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
         <PortalCard>
           <div className="flex items-center justify-between border-b border-primary/[0.07] px-6 py-5">
-            <button onClick={() => shift(-1)} className="rounded-md p-1.5 text-muted-foreground hover:bg-chip" aria-label="Previous month">
-              <ChevronLeft className="size-4" />
-            </button>
+            <IconButton label="Previous month" icon={<ChevronLeft className="size-4" />} onClick={() => shift(-1)} />
             <p className="font-display text-base leading-6 font-semibold text-primary">{monthLabel}</p>
-            <button onClick={() => shift(1)} className="rounded-md p-1.5 text-muted-foreground hover:bg-chip" aria-label="Next month">
-              <ChevronRight className="size-4" />
-            </button>
+            <IconButton label="Next month" icon={<ChevronRight className="size-4" />} onClick={() => shift(1)} />
           </div>
 
           <div className="grid grid-cols-7 border-b border-primary/[0.07]">

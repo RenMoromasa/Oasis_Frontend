@@ -2,9 +2,8 @@ import { useState, type ComponentType } from 'react';
 import { Award, BookOpen, ChevronRight, Clock, DollarSign, FileText, Link2, Printer } from 'lucide-react';
 import { Em, PageHero, Wrap } from '../../components/general/PublicUI';
 import { Modal } from '../../components/ui/Modal';
-import { programs } from '../../data/mockData';
-import { feeGroups } from '../../data/portalData';
 import { DOWN_PAYMENT } from '../../data/siteData';
+import { usePrograms } from '../../hooks/useData';
 import { cn, peso } from '../../lib/format';
 import { navigate, useLocation } from '../../lib/router';
 import type { Course, Program, ProgramCode } from '../../types/oasis';
@@ -22,6 +21,7 @@ const unitsOf = (p: Program) => p.curriculum.flatMap((t) => t.courses).reduce((s
 const years = (p: Program) => p.duration.split(' ·')[0].replace(' Years', '-Year Program');
 
 export function ProgramsPage() {
+  const { programs, feeGroups } = usePrograms();
   const { path, query } = useLocation();
   const code: ProgramCode = path.split('/')[2]?.toUpperCase() === 'AVT' ? 'AVT' : 'AMT';
   const tabParam = query.get('tab') as Tab | null;
@@ -219,7 +219,7 @@ export function ProgramsPage() {
                     </div>
                   ))}
                 </div>
-                <button onClick={() => navigate('/admissions/apply')} className="mt-6 flex items-center gap-2 rounded bg-accent px-5 py-3 text-sm font-semibold text-primary hover:bg-gold-300">
+                <button onClick={() => navigate('/apply')} className="mt-6 flex items-center gap-2 rounded bg-accent px-5 py-3 text-sm font-semibold text-primary hover:bg-gold-300">
                   Apply for {program.tag} <ChevronRight className="size-4" />
                 </button>
               </div>

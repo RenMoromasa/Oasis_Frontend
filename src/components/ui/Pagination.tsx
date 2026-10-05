@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '../../lib/format';
+import { Tooltip } from './Tooltip';
 
 interface PaginationProps {
   page: number;
@@ -20,14 +21,16 @@ export function Pagination({ page, pageSize, total, onChange }: PaginationProps)
         Showing <span className="font-semibold text-slate-700">{from}–{to}</span> of <span className="font-semibold text-slate-700">{total}</span>
       </p>
       <div className="flex items-center gap-1">
-        <button
-          onClick={() => onChange(page - 1)}
-          disabled={page === 1}
-          className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40"
-          aria-label="Previous page"
-        >
-          <ChevronLeft className="size-4" />
-        </button>
+        <Tooltip content="Previous page" labelOnly>
+          <button
+            onClick={() => onChange(page - 1)}
+            disabled={page === 1}
+            className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+            aria-label="Previous page"
+          >
+            <ChevronLeft className="size-4" />
+          </button>
+        </Tooltip>
         {Array.from({ length: pages }, (_, i) => i + 1).map((p) => (
           <button
             key={p}
@@ -41,14 +44,16 @@ export function Pagination({ page, pageSize, total, onChange }: PaginationProps)
             {p}
           </button>
         ))}
-        <button
-          onClick={() => onChange(page + 1)}
-          disabled={page === pages}
-          className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40"
-          aria-label="Next page"
-        >
-          <ChevronRight className="size-4" />
-        </button>
+        <Tooltip content="Next page" labelOnly>
+          <button
+            onClick={() => onChange(page + 1)}
+            disabled={page === pages}
+            className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+            aria-label="Next page"
+          >
+            <ChevronRight className="size-4" />
+          </button>
+        </Tooltip>
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import { useRef, useState, type DragEvent } from 'react';
 import { FileText, ImageIcon, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
 import { cn, formatFileSize, toUploadedFile } from '../../lib/format';
 import type { UploadedFile } from '../../types/oasis';
+import { Tooltip } from './Tooltip';
 
 interface FileDropzoneProps {
   value?: UploadedFile;
@@ -80,12 +81,16 @@ export function FileDropzone({
           <p className="truncate text-sm font-semibold text-slate-800">{value.name}</p>
           <p className="text-xs text-slate-500">{formatFileSize(value.size)} · ready to submit</p>
         </div>
-        <button type="button" onClick={() => inputRef.current?.click()} className="rounded-lg p-2 text-slate-500 hover:bg-white hover:text-navy-700" aria-label="Replace file">
-          <RefreshCw className="size-4" />
-        </button>
-        <button type="button" onClick={() => onChange(undefined)} className="rounded-lg p-2 text-slate-500 hover:bg-white hover:text-rose-600" aria-label="Remove file">
-          <Trash2 className="size-4" />
-        </button>
+        <Tooltip content="Replace file" labelOnly>
+          <button type="button" onClick={() => inputRef.current?.click()} className="rounded-lg p-2 text-slate-500 hover:bg-white hover:text-navy-700" aria-label="Replace file">
+            <RefreshCw className="size-4" />
+          </button>
+        </Tooltip>
+        <Tooltip content="Remove file" labelOnly>
+          <button type="button" onClick={() => onChange(undefined)} className="rounded-lg p-2 text-slate-500 hover:bg-white hover:text-rose-600" aria-label="Remove file">
+            <Trash2 className="size-4" />
+          </button>
+        </Tooltip>
       </div>
     );
   }

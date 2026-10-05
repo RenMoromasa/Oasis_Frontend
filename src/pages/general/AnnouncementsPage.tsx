@@ -3,11 +3,12 @@ import { Bell, ExternalLink, Facebook, Filter, Megaphone, Search, X } from 'luci
 import { Em, PageHero, Wrap } from '../../components/general/PublicUI';
 import { EmptyState } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
-import { announcements } from '../../data/mockData';
 import { FACEBOOK_NAME, FACEBOOK_URL } from '../../data/siteData';
+import { usePublicAnnouncements } from '../../hooks/useData';
 import { cn, formatDate } from '../../lib/format';
 import { navigate, useLocation } from '../../lib/router';
 import type { Announcement, AnnouncementTopic } from '../../types/oasis';
+import { Tooltip } from '../../components/ui/Tooltip';
 
 type Filter = 'All' | AnnouncementTopic;
 
@@ -50,6 +51,7 @@ function AnnouncementCard({ a, onOpen }: { a: Announcement; onOpen: (a: Announce
 }
 
 export function AnnouncementsPage() {
+  const announcements = usePublicAnnouncements();
   const { query } = useLocation();
   const [filter, setFilter] = useState<Filter>('All');
   const [search, setSearch] = useState('');
@@ -58,7 +60,7 @@ export function AnnouncementsPage() {
   const openId = query.get('open');
   useEffect(() => {
     if (openId) setOpen(announcements.find((a) => a.id === openId) ?? null);
-  }, [openId]);
+  }, [openId, announcements]);
 
   const results = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -66,7 +68,7 @@ export function AnnouncementsPage() {
       .sort((a, b) => b.date.localeCompare(a.date))
       .filter((a) => filter === 'All' || a.topic === filter)
       .filter((a) => !q || `${a.title} ${a.summary} ${a.body} ${a.author}`.toLowerCase().includes(q));
-  }, [filter, search]);
+  }, [announcements, filter, search]);
 
   const urgent = results.filter((a) => a.category === 'Urgent');
   const regular = results.filter((a) => a.category !== 'Urgent');
@@ -93,9 +95,11 @@ export function AnnouncementsPage() {
               className="h-9 w-full rounded border border-primary/10 bg-white pr-8 pl-9 text-sm text-primary placeholder:text-hint focus:border-link focus:outline-none"
             />
             {search && (
-              <button onClick={() => setSearch('')} className="absolute top-1/2 right-2 -translate-y-1/2 text-hint hover:text-primary" aria-label="Clear search">
-                <X className="size-3.5" />
-              </button>
+              <Tooltip content="Clear search" labelOnly>
+                <button onClick={() => setSearch('')} className="absolute top-1/2 right-2 -translate-y-1/2 text-hint hover:text-primary" aria-label="Clear search">
+                  <X className="size-3.5" />
+                </button>
+              </Tooltip>
             )}
           </div>
           <Filter className="size-3.5 text-muted-foreground" aria-hidden />

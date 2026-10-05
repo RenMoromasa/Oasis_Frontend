@@ -1,9 +1,12 @@
 import { Info } from 'lucide-react';
 import { GradeBar, PortalCard, PortalPage, SectionLabel, ratingStyles } from '../../components/portal/PortalUI';
-import { currentGrades, gradingScale, portalStudent, portalSubjects, ratingFor } from '../../data/portalData';
+import { portalStudent, ratingFor } from '../../data/portalData';
+import { useGrades, useSubjects } from '../../hooks/useData';
 import { cn } from '../../lib/format';
 
 export function GradesPage() {
+  const portalSubjects = useSubjects();
+  const { currentGrades, gradingScale } = useGrades();
   const rows = portalSubjects.map((s) => {
     const g = currentGrades.find((x) => x.code === s.code)!;
     // Final grade shows the latest released period until finals are posted.

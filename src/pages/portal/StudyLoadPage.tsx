@@ -1,9 +1,11 @@
 import { BookOpen, FlaskConical, Printer } from 'lucide-react';
 import { ColorBar, OutlineAction, PortalCard, PortalPage } from '../../components/portal/PortalUI';
-import { portalStudent, portalSubjects } from '../../data/portalData';
+import { portalStudent } from '../../data/portalData';
+import { useSubjects } from '../../hooks/useData';
 import { cn } from '../../lib/format';
 
 export function StudyLoadPage() {
+  const portalSubjects = useSubjects();
   const totalUnits = portalSubjects.reduce((s, x) => s + x.units, 0);
   const lectureUnits = portalSubjects.filter((s) => s.type === 'Lecture').reduce((s, x) => s + x.units, 0);
   const labUnits = totalUnits - lectureUnits;

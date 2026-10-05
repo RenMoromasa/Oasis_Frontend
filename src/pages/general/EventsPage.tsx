@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { CalendarDays, CalendarPlus, ChevronDown, Clock, MapPin, Tag } from 'lucide-react';
 import { Em, PageHero, Wrap } from '../../components/general/PublicUI';
-import { calendarEvents, SITE_TODAY } from '../../data/mockData';
+import { SITE_TODAY } from '../../data/mockData';
+import { useCalendar } from '../../hooks/useData';
 import { cn } from '../../lib/format';
 import { downloadIcs } from '../../lib/ics';
 import type { CalendarEvent } from '../../types/oasis';
@@ -90,6 +91,7 @@ function EventSection({ title, bar, events, tagFilter }: { title: string; bar: '
 const TAGS: (EventTag | 'All')[] = ['All', 'Academic', 'Ceremony', 'Community', 'Exam', 'Licensure', 'Holiday'];
 
 export function EventsPage() {
+  const { events: calendarEvents } = useCalendar();
   const { upcoming, recent, past } = groupEvents(calendarEvents);
   const [tag, setTag] = useState<EventTag | 'All'>('All');
   const [showPast, setShowPast] = useState(false);

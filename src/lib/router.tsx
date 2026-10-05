@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from 'react';
+import { useSyncExternalStore, type AnchorHTMLAttributes, type FocusEvent, type MouseEvent } from 'react';
 
 /**
  * Minimal hash router — keeps the prototype dependency-free and lets it run
@@ -31,19 +31,39 @@ export const navigate = (to: string) => {
   window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
 };
 
+/* Intent prefetching: hovering or focusing a link warms the target route (code + data). */
+let prefetcher: ((path: string) => void) | null = null;
+export const setRoutePrefetcher = (fn: (path: string) => void) => {
+  prefetcher = fn;
+};
+export const prefetchRoute = (to: string) => prefetcher?.(to.split('?')[0] || '/');
+
 interface LinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> {
   to: string;
 }
 
-export function Link({ to, onClick, children, ...rest }: LinkProps) {
+export function Link({ to, onClick, onMouseEnter, onFocus, children, ...rest }: LinkProps) {
   const handleClick = (e: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(e);
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
     navigate(to);
   };
+  const warm = () => prefetchRoute(to);
   return (
-    <a href={`#${to}`} onClick={handleClick} {...rest}>
+    <a
+      href={`#${to}`}
+      onClick={handleClick}
+      onMouseEnter={(e: MouseEvent<HTMLAnchorElement>) => {
+        onMouseEnter?.(e);
+        warm();
+      }}
+      onFocus={(e: FocusEvent<HTMLAnchorElement>) => {
+        onFocus?.(e);
+        warm();
+      }}
+      {...rest}
+    >
       {children}
     </a>
   );

@@ -1,14 +1,15 @@
 import { CheckCircle2, Clock, Download } from 'lucide-react';
 import { CardSection, InfoNote, OutlineAction, Pill, PortalCard, PortalPage, SectionLabel } from '../../components/portal/PortalUI';
 import { useOASIS } from '../../context/OASISContext';
-import { portalPayments, portalStudent, type PortalPaymentMethod } from '../../data/portalData';
+import { portalStudent, type PortalPaymentMethod } from '../../data/portalData';
+import { useAssessmentSummary, useFees } from '../../hooks/useData';
 import { cn, peso } from '../../lib/format';
-import { useAssessmentSummary } from './BalancePage';
 
 const methodTone: Record<PortalPaymentMethod, 'blue' | 'teal' | 'purple'> = { GCash: 'blue', Cash: 'teal', 'Bank Transfer': 'purple' };
 
 export function PaymentHistoryPage() {
   const { pushToast } = useOASIS();
+  const { payments: portalPayments } = useFees();
   const { total, paid, balance } = useAssessmentSummary();
   const confirmed = portalPayments.filter((p) => p.status === 'Confirmed');
   const pending = portalPayments.filter((p) => p.status === 'Pending');

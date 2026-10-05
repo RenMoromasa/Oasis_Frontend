@@ -9,10 +9,9 @@ import {
   initialPayments,
   initialRegistrations,
 } from '../data/mockData';
-import { initialRequirements, portalAnnouncements, type Requirement } from '../data/portalData';
+import { api, errorMessage } from '../lib/api';
 import { uid } from '../lib/format';
 import type {
-  AdmissionApplication,
   AppNotification,
   ExamSlot,
   LicensureRegistration,
@@ -37,19 +36,21 @@ export type NewRegistrationInput = Omit<
   'id' | 'serialId' | 'status' | 'submittedAt' | 'confirmedAt' | 'history'
 >;
 
+export type StaffRole = 'admin' | 'registrar' | 'accounting';
+
+type StudentPatch = Partial<Pick<Student, 'email' | 'personalEmail' | 'contactNumber' | 'address' | 'guardian'>>;
+
 interface OASISContextValue {
   // auth
   student: Student | null;
   isAuthenticated: boolean;
   login: (email: string, password: string) => boolean;
   logout: () => void;
-
-  // student portal (Figma wireframes)
-  unreadAnnouncementIds: string[];
-  markAnnouncementRead: (id: string) => void;
-  requirements: Requirement[];
-  submitRequirement: (id: string, file: UploadedFile) => void;
-  updateStudent: (patch: Partial<Pick<Student, 'email' | 'contactNumber' | 'address' | 'guardian'>>) => void;
+  /** Staff session (prototype: one click per role from the login page or "Switch Role"). */
+  staffRole: StaffRole | null;
+  signInStaff: (role: StaffRole) => void;
+  signOutStaff: () => void;
+  updateStudent: (patch: StudentPatch) => void;
 
   // documents
   documents: StudentDocument[];
@@ -71,13 +72,10 @@ interface OASISContextValue {
   createRegistration: (input: NewRegistrationInput) => LicensureRegistration;
   advanceRegistration: (registrationId: string) => void;
 
-  // admissions
-  applications: AdmissionApplication[];
-  submitApplication: (input: Omit<AdmissionApplication, 'referenceNumber' | 'submittedAt'>) => AdmissionApplication;
-
   // notifications & toasts
   notifications: AppNotification[];
   unreadCount: number;
+  pushNotification: (n: Omit<AppNotification, 'id' | 'date' | 'read'>) => void;
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
   toasts: Toast[];
@@ -85,23 +83,31 @@ interface OASISContextValue {
   dismissToast: (id: string) => void;
 }
 
+interface OptimisticWrite<T> {
+  /** Updates local state immediately and returns the function that undoes it. */
+  apply: () => () => void;
+  request: () => Promise<T>;
+  onSuccess?: (result: T) => void;
+  failTitle: string;
+}
+
 const OASISContext = createContext<OASISContextValue | null>(null);
 
 const nowIso = () => new Date().toISOString();
 
+/** Replaces one list item by id — used for optimistic updates and for their rollbacks. */
+const replaceById = <T extends { id: string }>(item: T) => (list: T[]) => list.map((x) => (x.id === item.id ? item : x));
+const removeById = <T extends { id: string }>(id: string) => (list: T[]) => list.filter((x) => x.id !== id);
+
 export function OASISProvider({ children }: { children: ReactNode }) {
   const [student, setStudent] = useState<Student | null>(null);
+  const [staffRole, setStaffRole] = useState<StaffRole | null>(null);
   const [documents, setDocuments] = useState<StudentDocument[]>(initialDocuments);
   const [payments, setPayments] = useState<Payment[]>(initialPayments);
   const [slots, setSlots] = useState<ExamSlot[]>(initialSlots);
   const [registrations, setRegistrations] = useState<LicensureRegistration[]>(initialRegistrations);
-  const [applications, setApplications] = useState<AdmissionApplication[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>(initialNotifications);
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [unreadAnnouncementIds, setUnreadAnnouncementIds] = useState<string[]>(
-    () => portalAnnouncements.filter((a) => a.isNew).map((a) => a.id),
-  );
-  const [requirements, setRequirements] = useState<Requirement[]>(initialRequirements);
 
   /* ───────── toasts & notifications ───────── */
 
@@ -111,23 +117,59 @@ export function OASISProvider({ children }: { children: ReactNode }) {
     (toast: Omit<Toast, 'id'>) => {
       const id = uid('toast');
       setToasts((t) => [...t, { ...toast, id }]);
-      window.setTimeout(() => dismissToast(id), 4500);
+      // Failures stay up longer so they can be read.
+      window.setTimeout(() => dismissToast(id), toast.tone === 'danger' ? 7000 : 4500);
     },
     [dismissToast],
   );
 
-  const notify = useCallback((n: Omit<AppNotification, 'id' | 'date' | 'read'>) => {
+  const pushNotification = useCallback((n: Omit<AppNotification, 'id' | 'date' | 'read'>) => {
     setNotifications((list) => [{ ...n, id: uid('nt'), date: nowIso(), read: false }, ...list]);
   }, []);
 
+  /** Optimistic write: the UI changes now; on failure the change is undone and a toast explains why. */
+  const optimistic = useCallback(
+    function run<T>({ apply, request, onSuccess, failTitle }: OptimisticWrite<T>) {
+      const undo = apply();
+      request().then(
+        (result) => onSuccess?.(result),
+        (error: unknown) => {
+          undo();
+          pushToast({ tone: 'danger', title: failTitle, message: errorMessage(error) });
+        },
+      );
+    },
+    [pushToast],
+  );
+
   const markNotificationRead = useCallback(
-    (id: string) => setNotifications((list) => list.map((n) => (n.id === id ? { ...n, read: true } : n))),
-    [],
+    (id: string) => {
+      const prev = notifications.find((n) => n.id === id);
+      if (!prev || prev.read) return;
+      optimistic({
+        apply: () => {
+          setNotifications(replaceById<AppNotification>({ ...prev, read: true }));
+          return () => setNotifications(replaceById(prev));
+        },
+        request: () => api.save({ id }),
+        failTitle: 'Couldn’t update notification',
+      });
+    },
+    [notifications, optimistic],
   );
-  const markAllNotificationsRead = useCallback(
-    () => setNotifications((list) => list.map((n) => ({ ...n, read: true }))),
-    [],
-  );
+
+  const markAllNotificationsRead = useCallback(() => {
+    const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id);
+    if (unreadIds.length === 0) return;
+    optimistic({
+      apply: () => {
+        setNotifications((list) => list.map((n) => (unreadIds.includes(n.id) ? { ...n, read: true } : n)));
+        return () => setNotifications((list) => list.map((n) => (unreadIds.includes(n.id) ? { ...n, read: false } : n)));
+      },
+      request: () => api.save({ ids: unreadIds }),
+      failTitle: 'Couldn’t mark notifications as read',
+    });
+  }, [notifications, optimistic]);
 
   /* ───────── auth ───────── */
 
@@ -148,64 +190,69 @@ export function OASISProvider({ children }: { children: ReactNode }) {
     pushToast({ tone: 'info', title: 'Signed out', message: 'You have been logged out of OASIS.' });
   }, [pushToast]);
 
+  const signInStaff = useCallback((role: StaffRole) => setStaffRole(role), []);
+  const signOutStaff = useCallback(() => {
+    setStaffRole(null);
+    pushToast({ tone: 'info', title: 'Signed out', message: 'You have left the OASIS staff panel.' });
+  }, [pushToast]);
+
   const updateStudent = useCallback(
-    (patch: Partial<Pick<Student, 'email' | 'contactNumber' | 'address' | 'guardian'>>) => {
-      setStudent((s) => (s ? { ...s, ...patch } : s));
-      pushToast({ tone: 'success', title: 'Profile updated', message: 'Your contact information has been saved.' });
+    (patch: StudentPatch) => {
+      if (!student) return;
+      const previous: StudentPatch = { email: student.email, personalEmail: student.personalEmail, contactNumber: student.contactNumber, address: student.address, guardian: student.guardian };
+      optimistic({
+        apply: () => {
+          setStudent((s) => (s ? { ...s, ...patch } : s));
+          return () => setStudent((s) => (s ? { ...s, ...previous } : s));
+        },
+        request: () => api.save(patch),
+        onSuccess: () => pushToast({ tone: 'success', title: 'Profile updated', message: 'Your contact information has been saved.' }),
+        failTitle: 'Profile changes were not saved',
+      });
     },
-    [pushToast],
-  );
-
-  /* ───────── student portal ───────── */
-
-  const markAnnouncementRead = useCallback(
-    (id: string) => setUnreadAnnouncementIds((ids) => ids.filter((x) => x !== id)),
-    [],
-  );
-
-  const submitRequirement = useCallback(
-    (id: string, file: UploadedFile) => {
-      const req = requirements.find((r) => r.id === id);
-      const submittedOn = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-      setRequirements((list) =>
-        list.map((r) => (r.id === id ? { ...r, status: 'Submitted', submittedOn, note: `${file.name} — awaiting Registrar verification` } : r)),
-      );
-      pushToast({ tone: 'success', title: 'Requirement submitted', message: `${req?.name ?? 'Document'} is now awaiting verification.` });
-      notify({ tone: 'info', title: `${req?.name ?? 'Requirement'} submitted`, message: 'The Registrar’s Office will verify your document.' });
-    },
-    [requirements, notify, pushToast],
+    [student, optimistic, pushToast],
   );
 
   /* ───────── documents ───────── */
 
   const uploadDocument = useCallback(
     (docId: string, file: UploadedFile) => {
-      const doc = documents.find((d) => d.id === docId);
-      setDocuments((list) =>
-        list.map((d) =>
-          d.id === docId
-            ? { ...d, file, status: 'Pending Review', remarks: 'Uploaded via OASIS — awaiting registrar verification.', verifiedBy: undefined }
-            : d,
-        ),
-      );
-      pushToast({ tone: 'success', title: 'Document uploaded', message: `${doc?.name ?? 'File'} is now pending review.` });
-      notify({ tone: 'warning', title: `${doc?.name ?? 'Document'} submitted`, message: `${file.name} was queued for registrar review.` });
+      const prev = documents.find((d) => d.id === docId);
+      if (!prev) return;
+      optimistic({
+        apply: () => {
+          setDocuments(replaceById<StudentDocument>({ ...prev, file, status: 'Pending Review', remarks: 'Uploaded via OASIS — awaiting registrar verification.', verifiedBy: undefined }));
+          return () => setDocuments(replaceById(prev));
+        },
+        request: () => api.save({ docId, fileName: file.name }),
+        onSuccess: () => {
+          pushToast({ tone: 'success', title: 'Document uploaded', message: `${prev.name} is now pending review.` });
+          pushNotification({ tone: 'warning', title: `${prev.name} submitted`, message: `${file.name} was queued for registrar review.` });
+        },
+        failTitle: 'Upload failed',
+      });
     },
-    [documents, notify, pushToast],
+    [documents, optimistic, pushNotification, pushToast],
   );
 
   const simulateDocumentVerification = useCallback(
     (docId: string) => {
-      const doc = documents.find((d) => d.id === docId);
-      setDocuments((list) =>
-        list.map((d) =>
-          d.id === docId ? { ...d, status: 'Verified', verifiedBy: 'Ms. Rowena B. Aquino (Registrar)', remarks: 'Verified through OASIS.' } : d,
-        ),
-      );
-      notify({ tone: 'success', title: `${doc?.name ?? 'Document'} verified`, message: 'The registrar has verified your submission.' });
-      pushToast({ tone: 'success', title: 'Document verified', message: doc?.name });
+      const prev = documents.find((d) => d.id === docId);
+      if (!prev) return;
+      optimistic({
+        apply: () => {
+          setDocuments(replaceById<StudentDocument>({ ...prev, status: 'Verified', verifiedBy: 'Ms. Rowena B. Aquino (Registrar)', remarks: 'Verified through OASIS.' }));
+          return () => setDocuments(replaceById(prev));
+        },
+        request: () => api.save({ docId }),
+        onSuccess: () => {
+          pushNotification({ tone: 'success', title: `${prev.name} verified`, message: 'The registrar has verified your submission.' });
+          pushToast({ tone: 'success', title: 'Document verified', message: prev.name });
+        },
+        failTitle: 'Verification failed',
+      });
     },
-    [documents, notify, pushToast],
+    [documents, optimistic, pushNotification, pushToast],
   );
 
   /* ───────── payments ───────── */
@@ -221,22 +268,42 @@ export function OASISProvider({ children }: { children: ReactNode }) {
   const submitPayment = useCallback(
     (input: NewPaymentInput) => {
       const payment: Payment = { ...input, id: uid('pay'), date: nowIso(), status: 'Pending Verification' };
-      setPayments((list) => [payment, ...list]);
-      pushToast({ tone: 'success', title: 'Proof of payment submitted', message: 'Accounting will verify it within 1–2 business days.' });
-      notify({ tone: 'info', title: 'Payment submitted', message: `${input.channel} payment (${input.referenceNumber}) is pending verification.` });
+      optimistic({
+        apply: () => {
+          setPayments((list) => [payment, ...list]);
+          return () => setPayments(removeById(payment.id));
+        },
+        request: () => api.save(payment),
+        onSuccess: () => {
+          pushToast({ tone: 'success', title: 'Proof of payment submitted', message: 'Accounting will verify it within 1–2 business days.' });
+          pushNotification({ tone: 'info', title: 'Payment submitted', message: `${input.channel} payment (${input.referenceNumber}) is pending verification.` });
+        },
+        failTitle: 'Payment proof was not submitted',
+      });
       return payment;
     },
-    [notify, pushToast],
+    [optimistic, pushNotification, pushToast],
   );
 
   const simulatePaymentVerification = useCallback(
     (paymentId: string) => {
+      const prev = payments.find((p) => p.id === paymentId);
+      if (!prev) return;
       const orNumber = `OR-2026-0${Math.floor(22000 + Math.random() * 7000)}`;
-      setPayments((list) => list.map((p) => (p.id === paymentId ? { ...p, status: 'Verified', orNumber } : p)));
-      notify({ tone: 'success', title: 'Payment verified', message: `Official Receipt ${orNumber} has been issued.` });
-      pushToast({ tone: 'success', title: 'Payment verified', message: `${orNumber} issued.` });
+      optimistic({
+        apply: () => {
+          setPayments(replaceById<Payment>({ ...prev, status: 'Verified', orNumber }));
+          return () => setPayments(replaceById(prev));
+        },
+        request: () => api.save({ paymentId, orNumber }),
+        onSuccess: () => {
+          pushNotification({ tone: 'success', title: 'Payment verified', message: `Official Receipt ${orNumber} has been issued.` });
+          pushToast({ tone: 'success', title: 'Payment verified', message: `${orNumber} issued.` });
+        },
+        failTitle: 'Verification failed',
+      });
     },
-    [notify, pushToast],
+    [payments, optimistic, pushNotification, pushToast],
   );
 
   /* ───────── licensure ───────── */
@@ -253,13 +320,27 @@ export function OASISProvider({ children }: { children: ReactNode }) {
         submittedAt,
         history: [{ status: 'Pending Verification', date: submittedAt, note: 'Reservation submitted with proof of payment.' }],
       };
-      setRegistrations((list) => [registration, ...list]);
-      setSlots((list) => list.map((s) => (s.id === input.slot.id ? { ...s, booked: Math.min(s.booked + 1, s.capacity) } : s)));
-      notify({ tone: 'info', title: 'Licensure reservation received', message: `${registration.serialId} is pending verification.` });
-      pushToast({ tone: 'success', title: 'Reservation submitted', message: `Serial ID ${registration.serialId}` });
+      const bookSlot = (delta: number) => (list: ExamSlot[]) =>
+        list.map((s) => (s.id === input.slot.id ? { ...s, booked: Math.min(Math.max(s.booked + delta, 0), s.capacity) } : s));
+      optimistic({
+        apply: () => {
+          setRegistrations((list) => [registration, ...list]);
+          setSlots(bookSlot(1));
+          return () => {
+            setRegistrations(removeById(registration.id));
+            setSlots(bookSlot(-1));
+          };
+        },
+        request: () => api.save({ serialId: registration.serialId }),
+        onSuccess: () => {
+          pushNotification({ tone: 'info', title: 'Licensure reservation received', message: `${registration.serialId} is pending verification.` });
+          pushToast({ tone: 'success', title: 'Reservation submitted', message: `Serial ID ${registration.serialId}` });
+        },
+        failTitle: 'Reservation was not submitted — your slot was released',
+      });
       return registration;
     },
-    [notify, pushToast, registrations.length],
+    [optimistic, pushNotification, pushToast, registrations.length],
   );
 
   const advanceRegistration = useCallback(
@@ -284,31 +365,24 @@ export function OASISProvider({ children }: { children: ReactNode }) {
       } else {
         return;
       }
-      setRegistrations((list) => list.map((r) => (r.id === registrationId ? next : r)));
-      notify({
-        tone: next.status === 'Confirmed' ? 'success' : 'info',
-        title: `Reservation ${next.status.toLowerCase()}`,
-        message: `${reg.serialId} — ${next.status === 'Confirmed' ? 'your examination permit is ready to print.' : 'payment verified; documents under review.'}`,
+      optimistic({
+        apply: () => {
+          setRegistrations(replaceById(next));
+          return () => setRegistrations(replaceById(reg));
+        },
+        request: () => api.save({ registrationId, status: next.status }),
+        onSuccess: () => {
+          pushNotification({
+            tone: next.status === 'Confirmed' ? 'success' : 'info',
+            title: `Reservation ${next.status.toLowerCase()}`,
+            message: `${reg.serialId} — ${next.status === 'Confirmed' ? 'your examination permit is ready to print.' : 'payment verified; documents under review.'}`,
+          });
+          pushToast({ tone: 'success', title: `Status: ${next.status}`, message: reg.serialId });
+        },
+        failTitle: `Couldn’t update ${reg.serialId}`,
       });
-      pushToast({ tone: 'success', title: `Status: ${next.status}`, message: reg.serialId });
     },
-    [notify, pushToast, registrations],
-  );
-
-  /* ───────── admissions ───────── */
-
-  const submitApplication = useCallback(
-    (input: Omit<AdmissionApplication, 'referenceNumber' | 'submittedAt'>) => {
-      const application: AdmissionApplication = {
-        ...input,
-        referenceNumber: `ADM-2027-${String(Math.floor(1000 + Math.random() * 9000))}`,
-        submittedAt: nowIso(),
-      };
-      setApplications((list) => [application, ...list]);
-      pushToast({ tone: 'success', title: 'Application submitted', message: `Reference no. ${application.referenceNumber}` });
-      return application;
-    },
-    [pushToast],
+    [optimistic, pushNotification, pushToast, registrations],
   );
 
   const value = useMemo<OASISContextValue>(
@@ -317,11 +391,10 @@ export function OASISProvider({ children }: { children: ReactNode }) {
       isAuthenticated: student !== null,
       login,
       logout,
+      staffRole,
+      signInStaff,
+      signOutStaff,
       updateStudent,
-      unreadAnnouncementIds,
-      markAnnouncementRead,
-      requirements,
-      submitRequirement,
       documents,
       uploadDocument,
       simulateDocumentVerification,
@@ -336,10 +409,9 @@ export function OASISProvider({ children }: { children: ReactNode }) {
       registrations,
       createRegistration,
       advanceRegistration,
-      applications,
-      submitApplication,
       notifications,
       unreadCount: notifications.filter((n) => !n.read).length,
+      pushNotification,
       markNotificationRead,
       markAllNotificationsRead,
       toasts,
@@ -347,9 +419,9 @@ export function OASISProvider({ children }: { children: ReactNode }) {
       dismissToast,
     }),
     [
-      student, login, logout, updateStudent, unreadAnnouncementIds, markAnnouncementRead, requirements, submitRequirement, documents, uploadDocument, simulateDocumentVerification, payments, totalAssessment,
+      student, login, logout, staffRole, signInStaff, signOutStaff, updateStudent, documents, uploadDocument, simulateDocumentVerification, payments, totalAssessment,
       totalPaid, pendingAmount, balance, submitPayment, simulatePaymentVerification, slots, registrations,
-      createRegistration, advanceRegistration, applications, submitApplication, notifications, markNotificationRead,
+      createRegistration, advanceRegistration, notifications, pushNotification, markNotificationRead,
       markAllNotificationsRead, toasts, pushToast, dismissToast,
     ],
   );

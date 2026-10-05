@@ -1,15 +1,18 @@
 import { CheckCircle2, ClipboardCheck, Printer } from 'lucide-react';
 import { CardSection, ColorBar, InfoNote, OutlineAction, Pill, PortalCard, PortalPage, SectionLabel, type PillTone } from '../../components/portal/PortalUI';
-import { enrollment, portalStudent, portalSubjects } from '../../data/portalData';
+import { portalStudent, type EnrollmentRecord } from '../../data/portalData';
+import { useEnrollment, useSubjects } from '../../hooks/useData';
 import { cn } from '../../lib/format';
 
-const docTone: Record<(typeof enrollment.documents)[number]['status'], PillTone> = {
+const docTone: Record<EnrollmentRecord['documents'][number]['status'], PillTone> = {
   Issued: 'blue',
   Printed: 'teal',
   Valid: 'emerald',
 };
 
 export function EnrollmentPage() {
+  const enrollment = useEnrollment();
+  const portalSubjects = useSubjects();
   const totalUnits = portalSubjects.reduce((s, x) => s + x.units, 0);
 
   const details = [

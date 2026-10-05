@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ArrowRight, CheckCircle2, Circle, Clock } from 'lucide-react';
 import { PortalPage } from '../../components/portal/PortalUI';
-import { academicRecords, portalStudent, prospectus, type ProspectusTerm } from '../../data/portalData';
+import { portalStudent, type ProspectusTerm } from '../../data/portalData';
+import { useAcademicHistory } from '../../hooks/useData';
 import { cn } from '../../lib/format';
 
 const dotClass: Record<ProspectusTerm['status'], string> = {
@@ -10,10 +11,10 @@ const dotClass: Record<ProspectusTerm['status'], string> = {
   Upcoming: 'bg-slate-300',
 };
 
-/** Grade lookup for completed subjects (from Academic Records). */
-const gradeOf = (code: string) => academicRecords.flatMap((t) => t.subjects).find((s) => s.code === code)?.grade ?? null;
-
 export function ProspectusPage() {
+  const { records: academicRecords, prospectus } = useAcademicHistory();
+  /** Grade lookup for completed subjects (from Academic Records). */
+  const gradeOf = (code: string) => academicRecords.flatMap((t) => t.subjects).find((s) => s.code === code)?.grade ?? null;
   const [open, setOpen] = useState<string | null>(null);
 
   const all = prospectus.flatMap((t) => t.subjects.map((s) => ({ ...s, status: t.status })));

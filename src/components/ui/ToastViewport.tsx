@@ -1,6 +1,7 @@
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import { useOASIS } from '../../context/OASISContext';
 import { cn } from '../../lib/format';
+import { Tooltip } from './Tooltip';
 
 const toneStyles = {
   success: { icon: CheckCircle2, cls: 'text-emerald-600 bg-emerald-50' },
@@ -24,9 +25,11 @@ export function ToastViewport() {
               <p className="text-sm font-semibold text-slate-900">{t.title}</p>
               {t.message && <p className="mt-0.5 text-xs text-slate-500">{t.message}</p>}
             </div>
-            <button onClick={() => dismissToast(t.id)} className="text-slate-400 hover:text-slate-700" aria-label="Dismiss">
-              <X className="size-4" />
-            </button>
+            <Tooltip content="Dismiss" side="left" labelOnly>
+              <button onClick={() => dismissToast(t.id)} className="text-slate-400 hover:text-slate-700" aria-label="Dismiss">
+                <X className="size-4" />
+              </button>
+            </Tooltip>
           </div>
         );
       })}

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '../../lib/format';
 import type { CalendarEvent, CalendarEventType } from '../../types/oasis';
+import { Tooltip } from '../ui/Tooltip';
 
 // Colors follow the Figma School Calendar legend (Academic, Holiday, Exam, Activity, Enrollment).
 export const eventTypeStyles: Record<CalendarEventType, { dot: string; chip: string; label: string }> = {
@@ -51,12 +52,16 @@ export function CalendarMonth({ events, initialMonth = new Date(2026, 8, 1), sel
       <div className="mb-3 flex items-center justify-between">
         <p className="text-sm font-bold text-navy-950">{monthLabel}</p>
         <div className="flex gap-1">
-          <button onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))} className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Previous month">
-            <ChevronLeft className="size-4" />
-          </button>
-          <button onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))} className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Next month">
-            <ChevronRight className="size-4" />
-          </button>
+          <Tooltip content="Previous month" labelOnly>
+            <button onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))} className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Previous month">
+              <ChevronLeft className="size-4" />
+            </button>
+          </Tooltip>
+          <Tooltip content="Next month" labelOnly>
+            <button onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))} className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Next month">
+              <ChevronRight className="size-4" />
+            </button>
+          </Tooltip>
         </div>
       </div>
       <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400">

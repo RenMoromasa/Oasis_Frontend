@@ -66,7 +66,7 @@ export function AdmissionsPage() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button onClick={() => navigate('/admissions/apply')} className="flex items-center gap-2 rounded border border-white/30 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/10">
+            <button onClick={() => navigate('/apply')} className="flex items-center gap-2 rounded border border-white/30 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/10">
               <Send className="size-3.5" /> Apply Online
             </button>
             <button onClick={() => navigate(portalTarget)} className="flex items-center gap-2 rounded bg-accent px-5 py-2.5 text-sm font-semibold text-primary hover:bg-gold-300">

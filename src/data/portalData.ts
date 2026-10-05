@@ -276,6 +276,8 @@ export const enrollment = {
   ],
 };
 
+export type EnrollmentRecord = typeof enrollment;
+
 /* ═════════════════════════ Assessment & payments ═════════════════════════ */
 
 export interface FeeGroup {

@@ -1,6 +1,7 @@
 import { Building2, CreditCard, Printer, Smartphone } from 'lucide-react';
 import { CardSection, InfoNote, OutlineAction, PortalCard, PortalPage, WarningNote } from '../../components/portal/PortalUI';
-import { feeGroups, paymentOptions, portalPayments, portalStudent, type FeeGroup } from '../../data/portalData';
+import { portalStudent, type FeeGroup } from '../../data/portalData';
+import { useAssessmentSummary, useFees } from '../../hooks/useData';
 import { cn, peso } from '../../lib/format';
 
 const groupChip: Record<FeeGroup['category'], string> = {
@@ -12,15 +13,8 @@ const groupChip: Record<FeeGroup['category'], string> = {
 
 const optionIcon = { 'Over-the-Counter': CreditCard, GCash: Smartphone, 'Bank Transfer': Building2 } as const;
 
-/** Assessment totals derived from the fee breakdown and confirmed payments. */
-export function useAssessmentSummary() {
-  const total = feeGroups.flatMap((g) => g.items).reduce((s, i) => s + i.amount, 0);
-  const paid = portalPayments.filter((p) => p.status === 'Confirmed').reduce((s, p) => s + p.amount, 0);
-  const balance = Math.max(total - paid, 0);
-  return { total, paid, balance, pct: Math.round((paid / total) * 100) };
-}
-
 export function BalancePage() {
+  const { feeGroups, paymentOptions } = useFees();
   const { total, paid, balance, pct } = useAssessmentSummary();
 
   return (

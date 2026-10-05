@@ -1,136 +1,169 @@
-import { ArrowRight, BookOpen, CalendarCheck, FileCheck2, MapPin, PlaneTakeoff, TrendingUp, Wallet } from 'lucide-react';
-import { ColorBar, PortalCard, PortalPage, SectionLabel } from '../../components/portal/PortalUI';
-import { useOASIS } from '../../context/OASISContext';
-import { currentGrades, PORTAL_TODAY, portalAnnouncements, portalEvents, portalStudent, portalSubjects, ratingFor, type Day } from '../../data/portalData';
-import { cn, formatTime, peso } from '../../lib/format';
+import type { ComponentType } from 'react';
+import { ArrowRight, BookOpen, CalendarDays, ChartNoAxesColumn, CheckCircle2, ClipboardCheck, ClipboardList, Clock, CreditCard, FileText, GraduationCap, Megaphone, TrendingUp, Upload, UserRound, Wallet } from 'lucide-react';
+import { PortalCard, ratingStyles } from '../../components/portal/PortalUI';
+import { PORTAL_TODAY, portalStudent, ratingFor } from '../../data/portalData';
+import { useAssessmentSummary, useGrades, usePortalAnnouncements, usePortalEvents, useSubjects } from '../../hooks/useData';
+import { cn, peso } from '../../lib/format';
 import { Link, navigate } from '../../lib/router';
-import { useAssessmentSummary } from './BalancePage';
 
-const DAY_KEYS: (Day | null)[] = [null, 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', null];
+const DAY = 86_400_000;
+const daysUntil = (iso: string) => Math.round((new Date(`${iso}T00:00:00`).getTime() - new Date(`${PORTAL_TODAY}T00:00:00`).getTime()) / DAY);
+const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+/** Quick-access tiles (colours from the Figma dashboard). */
+const QUICK: { to: string; label: string; icon: ComponentType<{ className?: string }>; color: string }[] = [
+  { to: '/portal/profile', label: 'My Profile', icon: UserRound, color: '#475569' },
+  { to: '/portal/study-load', label: 'Study Load', icon: BookOpen, color: '#1a5cad' },
+  { to: '/portal/schedule', label: 'Schedule', icon: Clock, color: '#7c3aed' },
+  { to: '/portal/grades', label: 'Grades', icon: ChartNoAxesColumn, color: '#0d9488' },
+  { to: '/portal/assessments', label: 'Assessments', icon: ClipboardList, color: '#ea580c' },
+  { to: '/portal/records', label: 'Records', icon: FileText, color: '#0891b2' },
+  { to: '/portal/prospectus', label: 'Prospectus', icon: GraduationCap, color: '#db2777' },
+  { to: '/portal/calendar', label: 'Calendar', icon: CalendarDays, color: '#051830' },
+  { to: '/portal/enrollment', label: 'Enrollment', icon: ClipboardCheck, color: '#16a34a' },
+  { to: '/portal/balance', label: 'Balance', icon: Wallet, color: '#dc2626' },
+  { to: '/portal/payments', label: 'Payments', icon: CreditCard, color: '#b45309' },
+  { to: '/portal/requirements', label: 'Requirements', icon: Upload, color: '#9333ea' },
+];
 
 export function DashboardPage() {
-  const { requirements, unreadAnnouncementIds } = useOASIS();
-  const { balance, pct } = useAssessmentSummary();
-
-  const today = new Date(`${PORTAL_TODAY}T00:00:00`);
-  const dayKey = DAY_KEYS[today.getDay()];
-  const todaysClasses = dayKey ? portalSubjects.filter((s) => s.days.includes(dayKey)).sort((a, b) => a.start.localeCompare(b.start)) : [];
+  const portalSubjects = useSubjects();
+  const { currentGrades } = useGrades();
+  const portalEvents = usePortalEvents();
+  const { unreadIds } = usePortalAnnouncements();
+  const { balance } = useAssessmentSummary();
 
   const units = portalSubjects.reduce((s, x) => s + x.units, 0);
-  const gwa = currentGrades.reduce((s, g) => s + (g.prelim ?? 0) * portalSubjects.find((x) => x.code === g.code)!.units, 0) / units;
-  const verified = requirements.filter((r) => r.status === 'Verified').length;
-  const upcoming = portalEvents.filter((e) => e.date > PORTAL_TODAY).slice(0, 4);
+  const rows = portalSubjects.map((s) => ({ ...s, prelim: currentGrades.find((g) => g.code === s.code)?.prelim ?? null }));
+  const graded = rows.filter((r) => r.prelim !== null);
+  const gwa = graded.reduce((s, r) => s + (r.prelim ?? 0) * r.units, 0) / Math.max(1, graded.reduce((s, r) => s + r.units, 0));
 
-  const metrics = [
-    { label: 'GWA (Prelim)', value: gwa.toFixed(2), hint: ratingFor(gwa), icon: TrendingUp, to: '/portal/grades', cls: 'bg-primary text-white', hintCls: 'text-accent' },
-    { label: 'Enrolled Units', value: units, hint: `${portalSubjects.length} subjects`, icon: BookOpen, to: '/portal/study-load', cls: 'bg-blue-50 text-link', hintCls: 'opacity-70' },
-    { label: 'Attendance', value: '97.2%', hint: 'This semester', icon: CalendarCheck, to: '/portal/schedule', cls: 'bg-teal-50 text-teal-700', hintCls: 'opacity-70' },
-    { label: 'Requirements', value: `${verified}/${requirements.length}`, hint: 'Verified', icon: FileCheck2, to: '/portal/requirements', cls: 'bg-amber-50 text-amber-700', hintCls: 'opacity-70' },
+  // Upcoming graded work from the academic calendar
+  const tasks = portalEvents
+    .filter((e) => (e.type === 'Exam / Assessment' || e.type === 'Submission Deadline') && e.date >= PORTAL_TODAY)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((e) => {
+      const code = portalSubjects.find((s) => e.title.includes(s.code))?.code;
+      const kind = e.type === 'Submission Deadline' ? 'Project' : /midterm|final|major/i.test(e.title) ? 'Major Exam' : 'Quiz';
+      return { ...e, code, kind, dueSoon: daysUntil(e.date) <= 7 };
+    });
+  const dueSoon = tasks.filter((t) => t.dueSoon).length;
+
+  const stats = [
+    { icon: TrendingUp, cls: 'bg-blue-50 text-link', value: gwa.toFixed(2), label: 'GWA', hint: 'Prelim period' },
+    { icon: BookOpen, cls: 'bg-teal-50 text-teal-600', value: units, label: 'Units Enrolled', hint: 'This semester' },
+    { icon: ClipboardList, cls: 'bg-orange-50 text-orange-600', value: tasks.length, label: 'Pending Tasks', hint: `${dueSoon} due · ${tasks.length - dueSoon} upcoming` },
+    { icon: CheckCircle2, cls: 'bg-emerald-50 text-emerald-600', value: '97.2%', label: 'Attendance', hint: 'Current rate' },
   ];
+  const quickHint: Record<string, string> = {
+    'My Profile': 'Personal info', 'Study Load': `${units} units`, Schedule: 'Weekly timetable', Grades: `GWA ${gwa.toFixed(2)}`, Assessments: 'View scores', Records: 'Academic history',
+    Prospectus: 'Curriculum map', Calendar: 'Events', Enrollment: 'COR & status', Balance: balance > 0 ? `${peso(balance).replace('.00', '')} due` : 'Fully paid', Payments: 'Payment history', Requirements: 'Submitted docs',
+  };
+  const kindCls: Record<string, string> = { Project: 'bg-amber-50 text-amber-700', Quiz: 'bg-blue-50 text-link', 'Major Exam': 'bg-red-50 text-red-700' };
 
   return (
-    <PortalPage title={`Welcome back, ${portalStudent.firstName.split(' ')[0]}!`} subtitle={`${portalStudent.yearLevel} · ${portalStudent.section} · ${portalStudent.semester}, ${portalStudent.academicYear}`}>
+    <div className="mx-auto w-full max-w-[1280px] px-4 py-7 sm:px-6">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-r from-primary to-[#0d2d5a] px-6 py-5">
+        <div>
+          <p className="text-[10px] font-bold tracking-[1.5px] text-accent uppercase">{portalStudent.semester} · {portalStudent.academicYear}</p>
+          <p className="pt-1 font-display text-2xl font-light text-white">Welcome back, {portalStudent.firstName.split(' ')[0]}!</p>
+          <p className="text-xs text-white/50">{portalStudent.yearLevel} · {portalStudent.section} · {portalStudent.programName}</p>
+        </div>
+        {dueSoon > 0 && (
+          <Link to="/portal/assessments" className="flex items-center gap-2 rounded-[10px] border border-accent/30 bg-accent/15 px-4 py-2.5 text-accent hover:bg-accent/25">
+            <Clock className="size-4" />
+            <span><span className="block text-xs font-bold">{dueSoon} Due Soon</span><span className="block text-[10px] text-accent/70">submission pending</span></span>
+          </Link>
+        )}
+      </div>
+
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {metrics.map((m) => (
-          <button key={m.label} onClick={() => navigate(m.to)} className={cn('rounded-2xl px-5 py-5 text-left transition-transform hover:-translate-y-0.5', m.cls)}>
-            <m.icon className="size-4 opacity-70" />
-            <p className="mt-3 font-display text-2xl leading-8 font-bold">{m.value}</p>
-            <p className="text-[9px] leading-[13.5px] font-semibold tracking-[0.9px] uppercase opacity-60">{m.label}</p>
-            <p className={cn('text-[11px] leading-4', m.hintCls)}>{m.hint}</p>
-          </button>
+        {stats.map((s) => (
+          <PortalCard key={s.label} className="px-5 py-4">
+            <span className={cn('grid size-8 place-items-center rounded-[10px]', s.cls)}><s.icon className="size-4" /></span>
+            <p className="pt-3 font-display text-2xl leading-8 font-bold text-primary">{s.value}</p>
+            <p className="text-xs font-semibold text-primary">{s.label}</p>
+            <p className="text-[11px] text-hint">{s.hint}</p>
+          </PortalCard>
         ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <PortalCard>
-          <div className="flex items-center justify-between border-b border-primary/[0.06] px-5 py-4">
-            <div>
-              <SectionLabel>Today’s Classes</SectionLabel>
-              <p className="text-xs text-primary">{today.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
-            </div>
-            <Link to="/portal/schedule" className="flex items-center gap-1 text-xs font-semibold text-link hover:underline">Full schedule <ArrowRight className="size-3" /></Link>
-          </div>
-          {todaysClasses.length === 0 ? (
-            <p className="px-5 py-10 text-center text-sm text-hint">No classes today.</p>
-          ) : (
-            <ul className="divide-y divide-primary/5">
-              {todaysClasses.map((s) => (
-                <li key={s.code} className="flex items-center gap-4 px-5 py-3.5">
-                  <ColorBar color={s.color} className="h-9" />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-mono text-[10px] text-hint">{formatTime(s.start)} – {formatTime(s.end)}</p>
-                    <p className="text-sm leading-5 font-semibold text-primary">{s.code} · {s.title}</p>
-                    <p className="flex items-center gap-1 text-[11px] text-muted-foreground"><MapPin className="size-3" /> {s.room} · {s.instructor}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </PortalCard>
-
-        <div className="space-y-6">
-          <div className="rounded-2xl bg-primary px-6 py-5">
-            <p className="text-[10px] leading-[15px] font-bold tracking-[1px] text-white/50 uppercase">Balance Due</p>
-            <p className="mt-1 font-display text-3xl leading-9 font-bold text-white">{peso(balance)}</p>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} /></div>
-            <div className="mt-3 flex items-center justify-between">
-              <p className="text-xs text-white/60">{pct}% settled</p>
-              <Link to="/portal/balance" className="flex items-center gap-1 text-xs font-semibold text-accent hover:underline"><Wallet className="size-3" /> View fees</Link>
-            </div>
-          </div>
-
-          <PortalCard>
-            <div className="flex items-center justify-between border-b border-primary/[0.06] px-5 py-4">
-              <SectionLabel>Upcoming Events</SectionLabel>
-              <Link to="/portal/calendar" className="text-xs font-semibold text-link hover:underline">Calendar</Link>
-            </div>
-            <ul className="divide-y divide-primary/5">
-              {upcoming.map((e) => (
-                <li key={e.id} className="flex items-center justify-between gap-3 px-5 py-3">
-                  <span className="text-xs font-semibold text-primary">{e.title}</span>
-                  <span className="shrink-0 text-[10px] text-hint">{new Date(`${e.date}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
-                </li>
-              ))}
-            </ul>
-          </PortalCard>
-        </div>
+      <p className="pb-2 text-[10px] font-bold tracking-[1px] text-primary uppercase">Quick Access</p>
+      <div className="mb-4 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+        {QUICK.map((q) => (
+          <Link key={q.to} to={q.to} className="group flex flex-col items-center gap-1.5 rounded-2xl border border-primary/[0.07] bg-white px-2 py-4 text-center shadow-sm transition-shadow hover:shadow-md">
+            <span className="grid size-9 place-items-center rounded-[10px] text-white transition-transform group-hover:scale-110" style={{ backgroundColor: q.color }}><q.icon className="size-4" /></span>
+            <span className="text-xs font-semibold text-primary">{q.label}</span>
+            <span className="text-[10px] text-hint">{quickHint[q.label]}</span>
+          </Link>
+        ))}
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mb-6 flex flex-wrap gap-2">
+        {balance > 0 && (
+          <button type="button" onClick={() => navigate('/portal/balance')} className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"><Wallet className="size-3.5" /> Balance due: {peso(balance).replace('.00', '')} · Click to view</button>
+        )}
+        {unreadIds.length > 0 && (
+          <button type="button" onClick={() => navigate('/portal/announcements')} className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100"><Megaphone className="size-3.5" /> {unreadIds.length} new announcement{unreadIds.length > 1 ? 's' : ''} · Click to read</button>
+        )}
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
         <PortalCard>
-          <div className="flex items-center justify-between border-b border-primary/[0.06] px-5 py-4">
-            <SectionLabel>Announcements</SectionLabel>
-            <Link to="/portal/announcements" className="text-xs font-semibold text-link hover:underline">View all</Link>
+          <div className="flex items-center justify-between gap-3 border-b border-primary/[0.06] px-5 py-4">
+            <div>
+              <h2 className="text-sm font-semibold text-primary">Prelim Grades</h2>
+              <p className="text-[10px] text-hint">Midterm grades will be posted after examination period</p>
+            </div>
+            <Link to="/portal/grades" className="flex items-center gap-1 text-xs font-semibold text-link hover:underline">View all <ArrowRight className="size-3" /></Link>
           </div>
-          <ul className="divide-y divide-primary/5">
-            {portalAnnouncements.slice(0, 3).map((a) => (
-              <li key={a.id} className="px-5 py-3">
-                <p className="flex items-center gap-2 text-[10px] text-hint">
-                  {unreadAnnouncementIds.includes(a.id) && <span className="rounded-full bg-accent/10 px-1.5 font-bold tracking-[0.9px] text-accent uppercase">New</span>}
-                  {a.category} · {a.date}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[520px] text-left">
+              <thead>
+                <tr className="bg-[#f8fafd] text-[10px] font-bold tracking-[0.5px] text-hint uppercase">
+                  <th className="py-2.5 pl-5">Subject</th><th className="px-3 text-center">Units</th><th className="px-3 text-center">Prelim</th><th className="pr-5">Rating</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => {
+                  const rating = r.prelim !== null ? ratingFor(r.prelim) : null;
+                  return (
+                    <tr key={r.code} className="border-b border-primary/[0.04]">
+                      <td className="py-2.5 pl-5"><p className="text-xs font-bold text-primary">{r.code}</p><p className="text-[10px] text-hint">{r.title}</p></td>
+                      <td className="px-3 text-center text-xs text-muted-foreground">{r.units}</td>
+                      <td className={cn('px-3 text-center text-sm font-bold', rating ? ratingStyles[rating].text : 'text-hint')}>{r.prelim ?? '—'}</td>
+                      <td className="pr-5">{rating && <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold', ratingStyles[rating].pill)}>{rating}</span>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="flex items-center justify-between px-5 py-3 text-[10px] text-hint">Prelim Period Only · Subject to change <span className="text-sm font-bold text-primary">GWA <span className="text-link">{gwa.toFixed(2)}</span></span></p>
+        </PortalCard>
+
+        <PortalCard className="self-start">
+          <div className="flex items-center justify-between border-b border-primary/[0.06] px-5 py-4">
+            <h2 className="text-sm font-semibold text-primary">Upcoming Deadlines</h2>
+            <Link to="/portal/assessments" className="flex items-center gap-1 text-xs font-semibold text-link hover:underline">All <ArrowRight className="size-3" /></Link>
+          </div>
+          <ul>
+            {tasks.slice(0, 4).map((t) => (
+              <li key={t.id} className="border-b border-primary/[0.04] px-5 py-3">
+                <p className="flex items-center gap-2 text-[10px]">
+                  <span className={cn('rounded px-1.5 py-0.5 font-bold', kindCls[t.kind])}>{t.kind}</span>
+                  {t.code && <span className="font-mono text-hint">{t.code}</span>}
+                  <span className={cn('ml-auto rounded-full px-2 py-0.5 font-bold', t.dueSoon ? 'bg-accent/15 text-[#b87a00]' : 'bg-chip text-muted-foreground')}>{t.dueSoon ? 'Due Soon' : 'Upcoming'}</span>
                 </p>
-                <p className="text-sm leading-5 font-semibold text-primary">{a.title}</p>
+                <p className="pt-1 text-xs font-semibold text-primary">{t.title}</p>
+                <p className="text-[10px] text-hint">{shortDate(t.date)}</p>
               </li>
             ))}
+            {tasks.length === 0 && <li className="px-5 py-8 text-center text-xs text-hint">Nothing due — you’re all caught up.</li>}
           </ul>
-        </PortalCard>
-
-        <PortalCard className="flex flex-col justify-between px-6 py-5">
-          <div>
-            <SectionLabel>Licensure Examination</SectionLabel>
-            <p className="mt-2 text-sm leading-5 font-semibold text-primary">CAAP theoretical & practical exam reservations</p>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">Reserve a CAAP examination slot, upload credentials, and print your examination permit once confirmed.</p>
-          </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button onClick={() => navigate('/portal/licensure')} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-navy-900">
-              <PlaneTakeoff className="size-3.5" /> My Reservations
-            </button>
-            <button onClick={() => navigate('/licensure/register')} className="rounded-md border border-primary/[0.12] px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-chip">
-              Reserve a Slot
-            </button>
-          </div>
+          <p className="px-5 py-3 text-[10px] text-hint">Dates come from your academic calendar.</p>
         </PortalCard>
       </div>
-    </PortalPage>
+    </div>
   );
 }

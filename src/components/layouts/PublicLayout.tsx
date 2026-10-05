@@ -7,6 +7,7 @@ import { Link, navigate, useLocation } from '../../lib/router';
 import { ChatbotWidget } from '../general/ChatbotWidget';
 import { LOGO_SRC } from '../ui/Brand';
 import { Modal } from '../ui/Modal';
+import { Tooltip } from '../ui/Tooltip';
 
 const aboutItems = [
   { to: '/about', label: 'About Orson' },
@@ -116,9 +117,11 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             <LayoutGrid className="size-3.5" /> Student Portal
           </button>
 
-          <button onClick={() => setMobileOpen((o) => !o)} className="rounded-md p-2 text-primary hover:bg-chip xl:hidden" aria-label="Toggle menu" aria-expanded={mobileOpen}>
-            {mobileOpen ? <X className="size-6" /> : <Menu className="size-6" />}
-          </button>
+          <Tooltip content={mobileOpen ? 'Close menu' : 'Open menu'} side="bottom">
+            <button onClick={() => setMobileOpen((o) => !o)} className="rounded-md p-2 text-primary hover:bg-chip xl:hidden" aria-label="Toggle menu" aria-expanded={mobileOpen}>
+              {mobileOpen ? <X className="size-6" /> : <Menu className="size-6" />}
+            </button>
+          </Tooltip>
         </div>
 
         {mobileOpen && (

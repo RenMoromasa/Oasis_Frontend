@@ -23,11 +23,14 @@ import {
 } from 'lucide-react';
 import { useOASIS } from '../../context/OASISContext';
 import { portalStudent } from '../../data/portalData';
+import { useUnreadAnnouncementCount } from '../../hooks/useData';
 import { cn, formatDateTime } from '../../lib/format';
 import { Link, navigate, useLocation } from '../../lib/router';
 import { ChatbotWidget } from '../general/ChatbotWidget';
 import { LOGO_SRC } from '../ui/Brand';
 import { Dropdown } from '../ui/Dropdown';
+import { IconButton } from '../ui/IconButton';
+import { Tooltip } from '../ui/Tooltip';
 
 interface NavItem {
   to: string;
@@ -71,7 +74,8 @@ const toneDot = { info: 'bg-sky-500', success: 'bg-emerald-500', warning: 'bg-am
 
 export function StudentPortalLayout({ children }: { children: ReactNode }) {
   const { path } = useLocation();
-  const { student, logout, notifications, unreadCount, markAllNotificationsRead, markNotificationRead, unreadAnnouncementIds } = useOASIS();
+  const { student, logout, notifications, unreadCount, markAllNotificationsRead, markNotificationRead } = useOASIS();
+  const unreadAnnouncements = useUnreadAnnouncementCount();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   if (!student) return null;
@@ -93,9 +97,7 @@ export function StudentPortalLayout({ children }: { children: ReactNode }) {
             <span className="mt-0.5 block text-[10px] leading-[10px] tracking-[0.25px] text-white/40">Student Portal</span>
           </span>
         </Link>
-        <button onClick={() => setDrawerOpen(false)} className="rounded-md p-1.5 text-white/60 hover:bg-white/10 lg:hidden" aria-label="Close menu">
-          <X className="size-5" />
-        </button>
+        <IconButton label="Close menu" tone="dark" tooltipSide="bottom" icon={<X className="size-5" />} onClick={() => setDrawerOpen(false)} className="lg:hidden" />
       </div>
 
       {/* Student */}
@@ -117,7 +119,7 @@ export function StudentPortalLayout({ children }: { children: ReactNode }) {
             <ul className="space-y-0.5">
               {group.items.map(({ to, label, icon: Icon }) => {
                 const active = isActive(to);
-                const badge = to === '/portal/announcements' ? unreadAnnouncementIds.length : 0;
+                const badge = to === '/portal/announcements' ? unreadAnnouncements : 0;
                 return (
                   <li key={to}>
                     <Link
@@ -131,7 +133,7 @@ export function StudentPortalLayout({ children }: { children: ReactNode }) {
                     >
                       <Icon className="size-[15px] shrink-0" />
                       <span className="flex-1">{label}</span>
-                      {badge > 0 && <span className="grid size-4 place-items-center rounded-full bg-accent text-[9px] font-bold text-primary">{badge}</span>}
+                      {badge > 0 && <span className="grid size-4 animate-fade-in place-items-center rounded-full bg-accent text-[9px] font-bold text-primary" aria-label={`${badge} unread`}>{badge}</span>}
                     </Link>
                   </li>
                 );
@@ -171,9 +173,7 @@ export function StudentPortalLayout({ children }: { children: ReactNode }) {
       <div className="lg:pl-60">
         {/* Header */}
         <header className="no-print sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-primary/[0.08] bg-white px-5 drop-shadow-[0_1px_1px_rgba(0,0,0,0.06)]">
-          <button onClick={() => setDrawerOpen(true)} className="-ml-1 rounded-md p-1.5 text-primary hover:bg-chip lg:hidden" aria-label="Open menu">
-            <Menu className="size-5" />
-          </button>
+          <IconButton label="Open menu" tooltipSide="bottom" tone="primary" icon={<Menu className="size-5" />} onClick={() => setDrawerOpen(true)} className="-ml-1 lg:hidden" />
           <nav className="flex min-w-0 flex-1 items-center gap-1.5 text-xs leading-4 font-medium" aria-label="Breadcrumb">
             <Link to="/portal" className="text-link hover:underline">OASIS</Link>
             <ChevronRight className="size-3 text-hint" />
@@ -184,10 +184,12 @@ export function StudentPortalLayout({ children }: { children: ReactNode }) {
             <Dropdown
               width="w-[340px]"
               trigger={({ toggle, open }) => (
-                <button onClick={toggle} className={cn('relative rounded-md p-2 text-primary hover:bg-chip', open && 'bg-chip')} aria-label={`Notifications (${unreadCount} unread)`}>
-                  <Bell className="size-[17px]" />
-                  {unreadCount > 0 && <span className="absolute top-1.5 left-[21px] size-1.5 rounded-full bg-accent" />}
-                </button>
+                <Tooltip content={unreadCount > 0 ? `Notifications · ${unreadCount} unread` : 'Notifications'} side="bottom" disabled={open} labelOnly>
+                  <button onClick={toggle} aria-expanded={open} className={cn('relative rounded-md p-2 text-primary hover:bg-chip', open && 'bg-chip')} aria-label={`Notifications (${unreadCount} unread)`}>
+                    <Bell className="size-[17px]" />
+                    {unreadCount > 0 && <span className="absolute top-1.5 left-[21px] size-1.5 rounded-full bg-accent" />}
+                  </button>
+                </Tooltip>
               )}
             >
               {() => (
@@ -219,7 +221,7 @@ export function StudentPortalLayout({ children }: { children: ReactNode }) {
             <Dropdown
               width="w-56"
               trigger={({ toggle }) => (
-                <button onClick={toggle} className="flex items-center gap-2 border-l border-primary/10 py-1 pl-[9px] text-left">
+                <button onClick={toggle} className="flex items-center gap-2 rounded-md border-l border-primary/10 py-1 pl-[9px] text-left hover:bg-chip/60">
                   <span className="grid size-8 place-items-center rounded-full bg-primary text-[10px] leading-[15px] font-bold text-accent">{portalStudent.initials}</span>
                   <span className="hidden sm:block">
                     <span className="block text-xs leading-3 font-semibold text-primary">{portalStudent.firstName}</span>

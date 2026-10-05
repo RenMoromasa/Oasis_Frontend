@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { CalendarPlus, ChevronRight, ClipboardList, List, MapPin, PlaneTakeoff } from 'lucide-react';
 import { CalendarMonth, eventCovers, eventTypeStyles } from '../../components/general/CalendarMonth';
 import { Em, PageHero, Wrap } from '../../components/general/PublicUI';
-import { caapWindows, calendarEvents, SITE_TODAY } from '../../data/mockData';
+import { Tooltip } from '../../components/ui/Tooltip';
+import { SITE_TODAY } from '../../data/mockData';
+import { useCalendar } from '../../hooks/useData';
 import { cn, formatDate } from '../../lib/format';
 import { downloadIcs } from '../../lib/ics';
 import { navigate } from '../../lib/router';
@@ -22,6 +24,7 @@ const range = (start: string, end?: string) =>
   end ? `${formatDate(start, { month: 'short', day: 'numeric' })} – ${formatDate(end, { month: 'short', day: 'numeric', year: 'numeric' })}` : formatDate(start, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 
 export function SchoolCalendarPage() {
+  const { events: calendarEvents, caapWindows } = useCalendar();
   const [view, setView] = useState<View>('calendar');
   const [hidden, setHidden] = useState<CalendarEventType[]>([]);
   const [selected, setSelected] = useState(SITE_TODAY);
@@ -38,15 +41,15 @@ export function SchoolCalendarPage() {
       <div className="border-b border-primary/8 bg-chip">
         <Wrap className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
           {LEGEND.map((t) => (
-            <button
-              key={t}
-              onClick={() => toggleType(t)}
-              aria-pressed={!hidden.includes(t)}
-              title={hidden.includes(t) ? `Show ${eventTypeStyles[t].label}` : `Hide ${eventTypeStyles[t].label}`}
-              className={cn('flex items-center gap-2 text-xs leading-4 text-muted-foreground transition-opacity', hidden.includes(t) && 'line-through opacity-40')}
-            >
-              <span className={cn('size-2.5 rounded-full', eventTypeStyles[t].dot)} /> {eventTypeStyles[t].label}
-            </button>
+            <Tooltip key={t} side="bottom" content={hidden.includes(t) ? `Show ${eventTypeStyles[t].label} dates` : `Hide ${eventTypeStyles[t].label} dates`}>
+              <button
+                onClick={() => toggleType(t)}
+                aria-pressed={!hidden.includes(t)}
+                className={cn('flex items-center gap-2 rounded px-1 text-xs leading-4 text-muted-foreground transition-opacity hover:text-primary', hidden.includes(t) && 'line-through opacity-40')}
+              >
+                <span className={cn('size-2.5 rounded-full', eventTypeStyles[t].dot)} /> {eventTypeStyles[t].label}
+              </button>
+            </Tooltip>
           ))}
           <span className="text-[11px] text-hint">· click a type to hide/show it</span>
         </Wrap>

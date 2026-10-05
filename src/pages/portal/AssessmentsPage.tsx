@@ -1,24 +1,31 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CalendarClock, ClipboardList, FileText } from 'lucide-react';
 import { Pill, PortalCard, PortalPage } from '../../components/portal/PortalUI';
 import { EmptyState } from '../../components/ui/Card';
-import { PORTAL_TODAY, portalEvents, portalStudent, portalSubjects } from '../../data/portalData';
+import { PORTAL_TODAY, portalStudent } from '../../data/portalData';
+import { usePortalEvents, useSubjects } from '../../hooks/useData';
 import { cn } from '../../lib/format';
 
 type Filter = 'Upcoming' | 'Past';
 
-/** Quizzes, exams and graded submissions — derived from the academic calendar. */
-const assessments = portalEvents
-  .filter((e) => e.type === 'Exam / Assessment' || e.type === 'Submission Deadline')
-  .map((e) => {
-    const subject = portalSubjects.find((s) => e.title.includes(s.code));
-    return { ...e, subject, kind: e.type === 'Exam / Assessment' ? 'Exam / Quiz' : 'Submission' };
-  });
-
 const longDate = (s: string) => new Date(`${s}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' });
 
 export function AssessmentsPage() {
+  const portalEvents = usePortalEvents();
+  const portalSubjects = useSubjects();
   const [filter, setFilter] = useState<Filter>('Upcoming');
+
+  /** Quizzes, exams and graded submissions — derived from the academic calendar. */
+  const assessments = useMemo(
+    () =>
+      portalEvents
+        .filter((e) => e.type === 'Exam / Assessment' || e.type === 'Submission Deadline')
+        .map((e) => {
+          const subject = portalSubjects.find((s) => e.title.includes(s.code));
+          return { ...e, subject, kind: e.type === 'Exam / Assessment' ? 'Exam / Quiz' : 'Submission' };
+        }),
+    [portalEvents, portalSubjects],
+  );
   const list = assessments.filter((a) => (filter === 'Upcoming' ? a.date >= PORTAL_TODAY : a.date < PORTAL_TODAY));
 
   return (

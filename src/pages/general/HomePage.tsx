@@ -1,9 +1,12 @@
 import type { ComponentType } from 'react';
 import { Bell, BookOpen, Building2, CalendarDays, ChevronRight, Clock, GraduationCap, HeartPulse, MapPin, PlaneTakeoff, Trophy } from 'lucide-react';
 import { MediaTile, SectionTitle, StatsBand, Wrap } from '../../components/general/PublicUI';
-import { announcements, calendarEvents, SITE_TODAY } from '../../data/mockData';
+import { AlertCardSkeleton, EventRowSkeleton, NewsCardSkeleton, NoticeCardSkeleton } from '../../components/skeletons/PublicSkeletons';
+import { SITE_TODAY } from '../../data/mockData';
 import { TRAINING_PHOTO } from '../../data/siteData';
 import { cn, formatDate } from '../../lib/format';
+import { publicQueries } from '../../lib/queries';
+import { useQuery } from '../../lib/query';
 import { Link, navigate } from '../../lib/router';
 import type { AnnouncementTopic } from '../../types/oasis';
 import { eventTagStyle } from './EventsPage';
@@ -20,12 +23,17 @@ export const topicIcon: Record<AnnouncementTopic, ComponentType<{ className?: st
 };
 
 export function HomePage() {
-  const sorted = [...announcements].sort((a, b) => b.date.localeCompare(a.date));
+  // Non-suspending queries: the hero and static sections paint immediately,
+  // and each data section shows its own skeleton until its request resolves.
+  const { data: announcements } = useQuery(publicQueries.announcements);
+  const { data: calendar } = useQuery(publicQueries.calendar);
+
+  const sorted = [...(announcements ?? [])].sort((a, b) => b.date.localeCompare(a.date));
   const alert = sorted.find((a) => a.category === 'Urgent') ?? sorted[0];
-  const regular = sorted.filter((a) => a.id !== alert.id);
+  const regular = sorted.filter((a) => a.id !== alert?.id);
   const news = regular.slice(0, 3);
-  const notices = [alert, ...regular.slice(3, 6)];
-  const upcoming = calendarEvents.filter((e) => e.start >= SITE_TODAY).sort((a, b) => a.start.localeCompare(b.start)).slice(0, 3);
+  const notices = alert ? [alert, ...regular.slice(3, 6)] : [];
+  const upcoming = (calendar?.events ?? []).filter((e) => e.start >= SITE_TODAY).sort((a, b) => a.start.localeCompare(b.start)).slice(0, 3);
 
   return (
     <>
@@ -42,7 +50,7 @@ export function HomePage() {
               Two-year Aircraft Maintenance and Avionics programs with hands-on hangar training — plus CAAP theoretical and practical licensure examinations on campus.
             </p>
             <div className="flex flex-wrap gap-3 pt-8">
-              <button onClick={() => navigate('/admissions/apply')} className="flex items-center gap-2 rounded bg-accent px-5 py-3 text-sm leading-5 font-semibold text-primary hover:bg-gold-300">
+              <button onClick={() => navigate('/apply')} className="flex items-center gap-2 rounded bg-accent px-5 py-3 text-sm leading-5 font-semibold text-primary hover:bg-gold-300">
                 Apply for Admission <ChevronRight className="size-4" />
               </button>
               <button onClick={() => navigate('/licensure/register')} className="flex items-center gap-2 rounded bg-link px-5 py-3 text-sm leading-5 font-semibold text-white hover:bg-navy-500">
@@ -55,7 +63,8 @@ export function HomePage() {
           </div>
 
           <div className="lg:justify-self-end">
-            <div className="w-full max-w-[384px] rounded-md border-t-4 border-accent bg-white p-5 shadow-xl">
+            {!alert ? <AlertCardSkeleton /> : (
+            <div className="w-full max-w-[384px] animate-fade-in rounded-md border-t-4 border-accent bg-white p-5 shadow-xl">
               <p className="flex items-center gap-2 text-[11px] leading-[16.5px] tracking-[1.1px] text-muted-foreground uppercase">
                 <Bell className="size-[15px] text-accent" /> Latest Alert
               </p>
@@ -65,6 +74,7 @@ export function HomePage() {
                 Learn more <ChevronRight className="size-3" />
               </Link>
             </div>
+            )}
           </div>
         </Wrap>
       </section>
@@ -75,6 +85,7 @@ export function HomePage() {
       <Wrap className="py-14">
         <SectionTitle action={{ label: 'All news', to: '/announcements' }}>News &amp; Updates</SectionTitle>
         <div className="mt-6 grid gap-6 md:grid-cols-3">
+          {!announcements && Array.from({ length: 3 }, (_, i) => <NewsCardSkeleton key={i} />)}
           {news.map((a) => {
             const Icon = topicIcon[a.topic];
             return (
@@ -100,6 +111,7 @@ export function HomePage() {
         <section>
           <SectionTitle action={{ label: 'View all', to: '/announcements' }}>Announcements</SectionTitle>
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            {!announcements && Array.from({ length: 4 }, (_, i) => <NoticeCardSkeleton key={i} />)}
             {notices.map((a) => (
               <Link key={a.id} to={`/announcements?open=${a.id}`} className="rounded-md border border-primary/10 bg-white p-5 pb-7 transition-shadow hover:shadow-md">
                 <p className="flex flex-wrap items-center gap-2 text-[11px] leading-[16.5px]">
@@ -118,6 +130,7 @@ export function HomePage() {
         <section>
           <SectionTitle bar="blue" action={{ label: 'Full calendar', to: '/about/calendar' }}>Upcoming Events</SectionTitle>
           <div className="mt-6 space-y-3">
+            {!calendar && Array.from({ length: 3 }, (_, i) => <EventRowSkeleton key={i} />)}
             {upcoming.map((e) => {
               const d = new Date(`${e.start}T00:00:00`);
               return (
@@ -147,7 +160,7 @@ export function HomePage() {
         <img src={TRAINING_PHOTO} alt="" className="absolute inset-0 size-full object-cover" aria-hidden />
         <div className="relative flex flex-col items-center gap-5 bg-[rgba(13,46,98,0.7)] px-6 py-14 text-center">
           <p className="font-display text-xl leading-7 font-light text-white italic sm:text-2xl">Your aviation career starts in the hangar.</p>
-          <button onClick={() => navigate('/admissions/apply')} className="flex items-center gap-2 rounded bg-accent px-5 py-2 text-sm leading-5 font-semibold text-primary hover:bg-gold-300">
+          <button onClick={() => navigate('/apply')} className="flex items-center gap-2 rounded bg-accent px-5 py-2 text-sm leading-5 font-semibold text-primary hover:bg-gold-300">
             Apply for Admission <ChevronRight className="size-3.5" />
           </button>
         </div>
